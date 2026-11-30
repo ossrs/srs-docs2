@@ -7,159 +7,116 @@ hide_table_of_contents: false
 
 # HTTP-FLV集群部署实例
 
-SRS支持HTTP FLV直播流集群分发，详细参考[HTTP FLV](./flv.md#about-http-flv)
+本例在一台机器上部署HTTP-FLV边缘集群：一个SRS源站和两个边缘，每个边缘都是开启了`PROXY_EDGE=on`的Go proxy。推RTMP流到源站或者边缘后，可以从任何一个边缘播放RTMP或HTTP-FLV，延迟和RTMP一样，在0.8-1秒。
 
-SRS的HTTP FLV边缘只能使用单进程，如何做到多进程呢？请参考[Reuse Port](./reuse-port.md)
+实际的服务器上，每个边缘部署在自己的机器上，使用同样的端口。
 
-本例子部署了三个SRS，侦听不同的端口（实际可以部署到不同的机器，侦听同一个端口），一个作为Origin源站，两个作为Edge边缘。推RTMP流到源站或者边缘后，可以通过任何Edge观看，和RTMP的效果一样，集群的延迟在0.8-3秒。
+HTTP-FLV请参考[HTTP FLV](./flv.md)。边缘的工作方式请参考[Edge](./edge.md)。
 
 **假设服务器的IP是：192.168.1.170**
 
-## 第一步，获取SRS
+## 第一步，编译proxy
 
-详细参考[GIT获取代码](./git.md)
-
-```bash
-git clone https://github.com/ossrs/srs
-cd srs/trunk
-```
-
-或者使用git更新已有代码：
+用Go 1.25以上版本编译proxy，得到`bin/srs-proxy`：
 
 ```bash
-git pull
+git clone https://github.com/ossrs/srs.git
+cd srs && make bin/srs-proxy
 ```
 
-## 第二步，编译SRS
+## 第二步，启动源站
 
-详细参考[Build](./install.md)
+启动一个SRS源站，RTMP端口为`1935`，HTTP-FLV端口为`8080`：
 
 ```bash
-./configure && make
+docker run --rm -it -p 1935:1935 -p 8080:8080 \
+  --env SRS_RTMP_LISTEN=1935 --env SRS_HTTP_SERVER_ENABLED=on --env SRS_HTTP_SERVER_LISTEN=8080 \
+  --env SRS_VHOST_HTTP_REMUX_ENABLED=on --env SRS_VHOST_HTTP_REMUX_GUESS_HAS_AV=off \
+  ossrs/srs:8 ./objs/srs -e
 ```
 
-## 第三步，编写SRS源站配置文件
+> Note: `guess_has_av off`让边缘通过HTTP-FLV拉流时也有音频，即使观众在流推上来之前就触发了拉流。参考[FLV Upstream](./edge.md#flv-upstream)。
 
-详细参考[HTTP FLV](./flv.md)
+## 第三步，启动边缘
 
-将以下内容保存为文件，譬如`conf/http.flv.live.conf`，服务器启动时指定该配置文件(srs的conf文件夹有该文件)。
+每个边缘都把源站作为默认后端来拉流。一台机器上的两个proxy需要使用各自的端口。
+
+边缘1，RTMP端口为`19351`，HTTP-FLV端口为`8081`：
 
 ```bash
-# conf/http.flv.live.conf
-listen              1935;
-max_connections     1000;
-http_server {
-    enabled         on;
-    listen          8080;
-    dir             ./objs/nginx/html;
-}
-vhost __defaultVhost__ {
-    http_remux {
-        enabled     on;
-        mount       [vhost]/[app]/[stream].flv;
-        hstrs       on;
-    }
-}
+env PROXY_EDGE=on PROXY_RTMP_SERVER=19351 PROXY_HTTP_SERVER=8081 \
+    PROXY_HTTP_API=11981 PROXY_WEBRTC_SERVER=18001 PROXY_SRT_SERVER=20081 PROXY_SYSTEM_API=12021 \
+    PROXY_LOAD_BALANCER_TYPE=memory PROXY_DEFAULT_BACKEND_ENABLED=on \
+    PROXY_DEFAULT_BACKEND_IP=127.0.0.1 PROXY_DEFAULT_BACKEND_RTMP=1935 PROXY_DEFAULT_BACKEND_HTTP=8080 \
+    ./bin/srs-proxy
 ```
 
-## 第四步，编写SRS边缘配置文件
-
-详细参考[HTTP FLV](./flv.md)
-
-将以下内容保存为文件，譬如`conf/http.flv.live.edge1.conf`和`conf/http.flv.live.edge2.conf`，服务器启动时指定该配置文件(srs的conf文件夹有该文件)。
+边缘2，RTMP端口为`19352`，HTTP-FLV端口为`8082`：
 
 ```bash
-# conf/http.flv.live.edge1.conf
-listen              19351;
-max_connections     1000;
-pid                 objs/srs.flv.19351.pid;
-srs_log_file        objs/srs.flv.19351.log;
-http_server {
-    enabled         on;
-    listen          8081;
-    dir             ./objs/nginx/html;
-}
-vhost __defaultVhost__ {
-    mode remote;
-    origin 127.0.0.1;
-    http_remux {
-        enabled     on;
-        mount       [vhost]/[app]/[stream].flv;
-        hstrs       on;
-    }
-}
+env PROXY_EDGE=on PROXY_RTMP_SERVER=19352 PROXY_HTTP_SERVER=8082 \
+    PROXY_HTTP_API=11982 PROXY_WEBRTC_SERVER=18002 PROXY_SRT_SERVER=20082 PROXY_SYSTEM_API=12022 \
+    PROXY_LOAD_BALANCER_TYPE=memory PROXY_DEFAULT_BACKEND_ENABLED=on \
+    PROXY_DEFAULT_BACKEND_IP=127.0.0.1 PROXY_DEFAULT_BACKEND_RTMP=1935 PROXY_DEFAULT_BACKEND_HTTP=8080 \
+    ./bin/srs-proxy
 ```
 
-## 第五步，启动SRS
+边缘通过RTMP拉流。若要拉源站的HTTP-FLV，加上`PROXY_EDGE_PROTOCOL=flv`。
 
-详细参考[HTTP FLV](./flv.md)
+> Note: 默认后端只是一个源站，没有故障切换。有多个源站时，请让它们通过心跳注册到proxy，参考[Origins](./edge.md#origins)。
+
+## 第四步，启动推流编码器
+
+使用FFmpeg推流：
 
 ```bash
-./objs/srs -c conf/http.flv.live.conf &
-./objs/srs -c conf/http.flv.live.edge1.conf &
-./objs/srs -c conf/http.flv.live.edge2.conf &
+for((;;)); do \
+    ffmpeg -re -i ./trunk/doc/source.flv -c copy \
+    -f flv rtmp://192.168.1.170/live/livestream; \
+    sleep 1; \
+done
 ```
 
-## 第六步，启动推流编码器
-
-详细参考[HTTP FLV](./flv.md)
-
-使用FFMPEG命令推流：
+或使用OBS推流：
 
 ```bash
-    for((;;)); do \
-        ./objs/ffmpeg/bin/ffmpeg -re -i ./doc/source.flv \
-        -c copy \
-        -f flv rtmp://192.168.1.170/live/livestream; \
-        sleep 1; \
-    done
+Server: rtmp://192.168.1.170/live
+StreamKey: livestream
 ```
 
-或使用支持FMLE推流：
+SRS源站上的流：
 
-```bash
-FMS URL: rtmp://192.168.1.170/live
-Stream: livestream
-```
+* RTMP：`rtmp://192.168.1.170/live/livestream`
+* HTTP FLV：`http://192.168.1.170:8080/live/livestream.flv`
 
-源站，生成的流地址为：
-* RTMP流地址为：`rtmp://192.168.1.170/live/livestream`
-* HTTP FLV: `http://192.168.1.170:8080/live/livestream.flv`
+边缘1上的流：
 
-边缘1，生成的流地址为：
-* RTMP流地址为：`rtmp://192.168.1.170:19351/live/livestream`
-* HTTP FLV: `http://192.168.1.170:8081/live/livestream.flv`
+* RTMP：`rtmp://192.168.1.170:19351/live/livestream`
+* HTTP FLV：`http://192.168.1.170:8081/live/livestream.flv`
 
-边缘2，生成的流地址为：
-* RTMP流地址为：`rtmp://192.168.1.170:19352/live/livestream`
-* HTTP FLV: `http://192.168.1.170:8082/live/livestream.flv`
+边缘2上的流：
 
-## 第七步，观看RTMP流
+* RTMP：`rtmp://192.168.1.170:19352/live/livestream`
+* HTTP FLV：`http://192.168.1.170:8082/live/livestream.flv`
 
-详细参考[HTTP FLV](./flv.md)
+## 第五步，观看RTMP流
 
-源站RTMP流地址为：`rtmp://192.168.1.170/live/livestream`，可以使用VLC观看，或者使用在线SRS播放器播放：[srs-player](https://ossrs.net/players/srs_player.html)
+* 源站RTMP流地址：`rtmp://192.168.1.170:1935/live/livestream`
+* 边缘1 RTMP流地址：`rtmp://192.168.1.170:19351/live/livestream`
+* 边缘2 RTMP流地址：`rtmp://192.168.1.170:19352/live/livestream`
 
-边缘1的RTMP流地址为：`rtmp://192.168.1.170:19351/live/livestream`，可以使用VLC观看，或者使用在线SRS播放器播放：[srs-player](https://ossrs.net/players/srs_player.html)
+使用ffplay或VLC播放。
 
-边缘2的RTMP流地址为：`rtmp://192.168.1.170:19352/live/livestream`，可以使用VLC观看，或者使用在线SRS播放器播放：[srs-player](https://ossrs.net/players/srs_player.html)
+## 第六步，观看HTTP FLV流
+
+* 源站HTTP FLV流地址：`http://192.168.1.170:8080/live/livestream.flv`
+* 边缘1 HTTP FLV流地址：`http://192.168.1.170:8081/live/livestream.flv`
+* 边缘2 HTTP FLV流地址：`http://192.168.1.170:8082/live/livestream.flv`
+
+使用ffplay或VLC播放，或者使用在线SRS播放器[srs-player](https://ossrs.net/players/srs_player.html)，输入FLV地址播放。
+
+同一个边缘上一路流的RTMP和HTTP-FLV观众共享一个拉流，所以源站对每个边缘只有一个播放。
 
 备注：请将所有实例的IP地址192.168.1.170都换成部署的服务器IP地址。
-
-## 第八步，观看HTTP流
-
-详细参考[HTTP FLV](./flv.md)
-
-源站HTTP FLV流地址为： `http://192.168.1.170:8080/live/livestream.flv`，可以使用VLC观看，或者使用在线SRS播放器播放：[srs-player](https://ossrs.net/players/srs_player.html)
-
-边缘1的HTTP FLV流地址为： `http://192.168.1.170:8081/live/livestream.flv`，可以使用VLC观看，或者使用在线SRS播放器播放：[srs-player](https://ossrs.net/players/srs_player.html)
-
-边缘2的HTTP FLV流地址为： `http://192.168.1.170:8082/live/livestream.flv`，可以使用VLC观看，或者使用在线SRS播放器播放：[srs-player](https://ossrs.net/players/srs_player.html)
-
-备注：请将所有实例的IP地址192.168.1.170都换成部署的服务器IP地址。
-
-Winlin 2014.4
 
 ![](https://ossrs.net/gif/v1/sls.gif?site=ossrs.net&path=/lts/doc/zh/v7/sample-http-flv-cluster)
-
-

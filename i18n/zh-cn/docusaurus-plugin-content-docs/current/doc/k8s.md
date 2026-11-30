@@ -348,7 +348,7 @@ spec:
         emptyDir: {}
       containers:
       - name: srs
-        image: ossrs/srs:3
+        image: ossrs/srs:8
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 1935
@@ -368,7 +368,7 @@ spec:
           mountPath: /usr/share/nginx/html
           readOnly: true
       - name: srs-cp-files
-        image: ossrs/srs:3
+        image: ossrs/srs:8
         imagePullPolicy: IfNotPresent
         volumeMounts:
         - name: cache-volume
@@ -431,43 +431,42 @@ EOF
 
 > Note: 这里我们选择ACK自动创建SLB和EIP，也可以手动指定SLB，参考[Use One SLB and EIP for All Streaming Service](./k8s.md#ack-srs-buy-slb-eip)。
 
-**Step 2:** 创建SRS边缘配置、应用和服务。
+**Step 2:** 构建边缘的镜像。
 
-* `srs-edge-config`: 创建一个配置[k8s ConfigMap](https://v1-14.docs.kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/#understanding-configmaps-and-pods)，存储了SRS Edge Server使用的配置文件。
-* `srs-edge-deploy`: 创建一个无状态应用[k8s deployment](https://v1-14.docs.kubernetes.io/docs/concepts/workloads/controllers/deployment)，运行多个SRS Edge Server。
+SRS 8的边缘是开启`PROXY_EDGE=on`的Go proxy，参考[Edge](./edge.md)。`ossrs/srs:8`镜像中没有`srs-proxy`，需要从SRS源码构建镜像。将下面的内容保存为源码根目录的`Dockerfile.proxy`：
+
+```dockerfile
+FROM golang:1.25 AS build
+WORKDIR /srs
+COPY go.mod go.sum ./
+COPY cmd/proxy cmd/proxy
+COPY internal internal
+RUN CGO_ENABLED=0 go build -o bin/srs-proxy ./cmd/proxy
+
+FROM ubuntu:24.04
+WORKDIR /srs
+COPY --from=build /srs/bin/srs-proxy bin/srs-proxy
+COPY trunk/research trunk/research
+CMD ["./bin/srs-proxy"]
+```
+
+> Note: proxy默认从`./trunk/research`提供静态文件，即`PROXY_STATIC_FILES`，没有这个目录会拒绝启动，所以镜像中拷贝了这个目录。
+
+构建镜像，并推送到集群可访问的镜像仓库，这里是`registry.example.com`：
+
+```bash
+git clone https://github.com/ossrs/srs.git && cd srs
+docker build -t registry.example.com/srs-proxy:8 -f Dockerfile.proxy .
+docker push registry.example.com/srs-proxy:8
+```
+
+**Step 3:** 创建边缘应用和服务。
+
+* `srs-edge-deploy`: 创建一个无状态应用[k8s deployment](https://v1-14.docs.kubernetes.io/docs/concepts/workloads/controllers/deployment)，运行多个边缘。
 * `srs-edge-service`: 创建一个服务[k8s service](https://v1-14.docs.kubernetes.io/docs/concepts/services-networking/service)基于SLB对外提供流媒体服务。
 
 ```bash
 cat <<EOF | kubectl apply -f -
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: srs-edge-config
-data:
-  srs.conf: |-
-    listen              1935;
-    max_connections     1000;
-    daemon              off;
-    http_api {
-        enabled         on;
-        listen          1985;
-    }
-    http_server {
-        enabled         on;
-        listen          8080;
-    }
-    vhost __defaultVhost__ {
-        cluster {
-            mode            remote;
-            origin          srs-origin-service;
-        }
-        http_remux {
-            enabled     on;
-        }
-    }
-
----
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -484,21 +483,26 @@ spec:
       labels:
         app: srs-edge
     spec:
-      volumes:
-      - name: config-volume
-        configMap:
-          name: srs-edge-config
       containers:
-      - name: srs
-        image: ossrs/srs:3
+      - name: proxy
+        image: registry.example.com/srs-proxy:8
         imagePullPolicy: IfNotPresent
+        env:
+        - name: PROXY_EDGE
+          value: "on"
+        - name: PROXY_RTMP_SERVER
+          value: "1935"
+        - name: PROXY_HTTP_SERVER
+          value: "8080"
+        - name: PROXY_DEFAULT_BACKEND_ENABLED
+          value: "on"
+        - name: PROXY_DEFAULT_BACKEND_IP
+          value: "srs-origin-service"
+        - name: PROXY_DEFAULT_BACKEND_RTMP
+          value: "1935"
         ports:
         - containerPort: 1935
-        - containerPort: 1985
         - containerPort: 8080
-        volumeMounts:
-        - name: config-volume
-          mountPath: /usr/local/srs/conf
 
 ---
 
@@ -522,15 +526,15 @@ spec:
 EOF
 ```
 
-> Note: 我们将Edge Server的配置存储在[ConfigMap](https://v1-14.docs.kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/)中，名称为`srs-edge-config`，然后将[ConfigMap挂载](https://v1-14.docs.kubernetes.io/docs/concepts/storage/volumes/#configmap)为配置文件`/usr/local/srs/conf/srs.conf`，其中`srs.conf`是在ConfigMap的配置项名称。
+> Note: 边缘通过环境变量配置，不用配置文件，参考[Edge](./edge.md#config)。它的默认后端(default backend)是Service注册的内部域名`srs-origin-service`，从这个Origin Server回源。
 
-> Note: Edge Server读取配置文件，通过Service注册的内部域名`srs-origin-service`，连接到Origin Server。
+> Note: 每个边缘Pod对一个流只回源拉流一次，所以3个副本时，源站最多看到一个流的3个播放。默认后端只有一个源站，没有故障切换；多个源站参考[Origins](./edge.md#origins)。
 
-> Note: 服务`srs-edge-service`暴露的是SRS的1935端口，对外提供RTMP服务；以及SRS的8080端口，对外提供HTTP-FLV服务。
+> Note: 服务`srs-edge-service`暴露的是边缘的1935端口，对外提供RTMP服务；以及边缘的8080端口，对外提供HTTP-FLV服务。
 
 > Note: 这里我们选择ACK自动创建SLB和EIP，也可以手动指定SLB，参考[Use One SLB and EIP for All Streaming Service](./k8s.md#ack-srs-buy-slb-eip)。
 
-**Step 3:** 大功告成。你可以推拉流了，其中HLS流可以从Nginx(80)播放，RTMP和HTTP-FLV从SRS播放：
+**Step 4:** 大功告成。你可以推拉流了，其中HLS流可以从Nginx(80)播放，RTMP和HTTP-FLV从SRS播放：
 
 * Publish RTMP to `rtmp://28.170.32.118/live/livestream` or [Publish Demo Streams to SRS](./k8s.md#ack-srs-publish-demo-stream-to-edge).
 * Play RTMP from [rtmp://28.170.32.118/live/livestream](http://ossrs.net/players/srs_player.html?app=live&stream=livestream&server=28.170.32.118&port=1935&autostart=true&vhost=28.170.32.118)
@@ -544,6 +548,9 @@ EOF
 ## SRS Origin Cluster for a Large Number of Streams
 
 本章描述了基于K8S，如何构建Origin Cluster支持超多推流场景。
+
+> Note: 本章的例子使用SRS 3的`coworkers`源站集群和C++边缘(`mode remote`)。SRS 8删除了C++边缘，配置`mode remote`会拒绝启动，
+> 而Go proxy的边缘不会跟随源站集群的RTMP 302。SRS 8请使用Go proxy作为源站集群和边缘，参考[Origin Cluster](./origin-cluster.md)和[Edge](./edge.md)。
 
 [Origin Cluster](./origin-cluster.md)通过配置其他源站的信息，在本源站没有流时查询到流的位置，通过RTMP 302定向到指定源站，具体原理可以参考[#464](https://github.com/ossrs/srs/issues/464)。主要应用场景如下：
 
@@ -960,6 +967,9 @@ EOF
 | 回滚 | 手动 | 自动 | 传统方式手动回滚，K8S有版本管理和回滚机制 |
 
 > Note: 平滑更新的关键是平滑退出，重点是边缘集群的更新，对于源站集群我们可以选择直接重启，因为一般会有边缘集群作为代理，源站断开后边缘会重试，不影响用户，参考[#1579](https://github.com/ossrs/srs/issues/1579#issuecomment-587233844)
+
+> Note: 本章的例子使用SRS 4的C++边缘(`mode remote`)。SRS 8删除了C++边缘，配置`mode remote`会拒绝启动；SRS 8的边缘是Go proxy，
+> 参考[SRS Edge Cluster for High Concurrency Streaming](./k8s.md#srs-edge-cluster-for-high-concurrency-streaming)。
 
 我们重点关注边缘集群的平滑退出，SRS边缘属于长连接无状态服务。和Nginx一样，SRS使用[SIGQUIT](./service.md#gracefully-upgrade)作为信号，
 同时配置[force_grace_quit](https://github.com/ossrs/srs/issues/1579#issuecomment-587475077)认为SIGTERM也是平滑退出，收到SIGQUIT信号后，会等待[grace_start_wait](https://github.com/ossrs/srs/issues/1595#issuecomment-587516567)指定的时间，然后关闭Listeners新的连接不会分配到这个服务器，
@@ -1694,6 +1704,9 @@ EOF
 在源站集群部署中，可以选择StatefulSet(有状态应用)方式部署，参考：[SRS Origin Cluster for a Large Number of Streams](./k8s.md#srs-origin-cluster-for-a-large-number-of-streams)。
 当然也可以选择Deployment(无状态应用)方式部署，这两种方式的差异参考[#464](https://github.com/ossrs/srs/issues/464#issuecomment-586550787)。
 
+> Note: 本节的例子使用SRS 3的`coworkers`源站集群和C++边缘(`mode remote`)，SRS 8删除了C++边缘。SRS 8请使用Go proxy作为源站集群和边缘，
+> 参考[Origin Cluster](./origin-cluster.md)和[Edge](./edge.md)。
+
 | 对比项 | 无状态源站集群 | 有状态源站集群 |
 | --- |       -----    |    ----      |
 | 部署 | 容易，源站只需要创建一个StatefulSet和Service | 复杂，需要几个源站就需要创建几个应用 |
@@ -1942,6 +1955,8 @@ EOF
 ```
 
 对于SRS边缘，一般CPU可以少一些，内存可以多一些：
+
+> Note: 下面是SRS 3的C++边缘(`mode remote`)，SRS 8删除了C++边缘；SRS 8的边缘是Go proxy，参考[Edge](./edge.md)。
 
 ```bash
 cat <<EOF | kubectl apply -f -

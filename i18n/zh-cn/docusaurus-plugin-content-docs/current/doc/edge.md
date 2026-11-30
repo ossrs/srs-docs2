@@ -7,214 +7,276 @@ hide_table_of_contents: false
 
 # Edge Server
 
-SRS的Edge主要解决几条流有大量播放请求的场景，比如一个流有上万人观看。SRS的Edge能对接所有的标准RTMP源站服务器。
+边缘（Edge）服务器解决少数几路流有大量观众的场景。它为每路流只从源站拉一次，再把流发给这个边缘上的所有观众。
+
+从SRS 8开始，边缘是Go proxy的一种模式，也就是开启了`PROXY_EDGE=on`的`srs-proxy`。C++的边缘，也就是SRS vhost的`cluster.mode remote`，已经删除了：SRS遇到这个配置会拒绝启动，并提示你参考本文。参考[Migrate from mode remote](#migrate-from-mode-remote)。
 
 ![](/img/doc-main-concepts-edge-001.png)
 
-> 备注：Edge一般负载高，SRS支持的并发足够跑满千兆网带宽了。
+以下场景适合用边缘：
 
-> Remark: SRS Edge does not support Transcoding, DVR and HLS, which is supported by SRS Origin Server.
+* 大量观众观看同样的几路流，比如CDN，源站对每个边缘的每路流只承担一个连接。
+* 源站很贵，比如BGP服务器，而靠近观众的边缘服务器很便宜。
+* 观众离源站很远：靠近观众的边缘只需要在长链路上拉一次流。
 
-Edge的主要应用场景：
-* CDN/VDN大规模集群，客户众多流众多需要按需回源。
-* 小规模集群，但是流比较多，需要按需回源。
-* 骨干带宽低，边缘服务器强悍，可以使用多层edge，降低上层BGP带宽。
-
-注意：edge可以从源站拉流，也可以将流转发给源站。也就是说，播放edge上的流时，edge会
-回源拉流；推流到edge上时，edge会直接将流转发给源站。
-
-注意：若只需要中转流给源站，不必用forward，直接使用edge模式即可。可以直接支持推流
-和拉流的中转，简单快捷。Forward应用于目标服务器是多个，譬如将一路流主动送给多路服务
-器；edge虽然配置了多台服务器，但是只用了一台，有故障时才切换。
-
-注意：优先使用edge，除非知道必须用forward，才使用forward。
+只有当每路流都必须拷贝到其他服务器，不管有没有人播放时，才应该改用[Forward](./forward.md)。
 
 ## Concepts
 
-所谓边缘edge服务器，就是边缘直播缓存服务器，配置时指定为remote模式和origin（指定一
-个或多个源站IP），这个边缘edge服务器就是源站的缓存了。
+proxy边缘的工作方式如下：
 
-当用户推流到边缘服务器时，边缘直接将流转发给源站。譬如源站在北京BGP机房，湖南有个
-电信ADSL用户要推流发布自己的直播流，要是直接推流到北京BGP可能效果不是很好，可以在
-湖南电信机房部署一个边缘，用户推流到湖南边缘，边缘转发给北京源站BGP。
+* **播放时回源** — 一路流的第一个RTMP或HTTP-FLV观众，会触发一次从源站的拉流。这路流后面的观众，不论哪种协议，都共享这个拉流，所以源站每路流只看到一个播放。
+* **缓存** — 边缘缓存流的metadata、音频和视频的sequence header，以及从最近一个关键帧开始的GOP。后加入的观众会先收到这些数据，所以第一帧就能马上解码。
+* **每个观众的队列** — 每个观众有自己的队列，大约10秒的媒体数据。慢的观众如果队列溢出，或者写阻塞了30秒，会被关闭，其他观众继续播放。
+* **最后一个观众离开后停止** — 最后一个观众离开后，边缘会保持拉流3秒，这样重连的播放器可以复用它。之后拉流停止。
+* **故障切换** — 拉流断开时，边缘会从另一个源站拉流，并保持它的观众。参考[Failover](#failover)。
+* **推流** — 推到边缘的流会送到源站，边缘上这路流的观众通过拉流播放它。参考[Publish Through the Edge](#publish-through-the-edge)。
 
-当用户播放边缘服务器的流时，边缘服务器看有没有缓存，若缓存了就直接将流发给客户端。
-若没有缓存，则发起一路回源链接，从源站取数据源源不断放到自己的缓存队列。也就是说，
-多个客户端连接到边缘时，只有一路回源。这种结构在CDN是最典型的部署结构。譬如北京源站，
-在全国32个省每个省都部署了10台服务器，一共就有320台边缘，假设每个省1台边缘服务器都有
-2000用户观看，那么就有64万用户，每秒钟集群发送640Gbps数据；而回源链接只有320个，
-实现了大规模分发。
+## Topology
 
-边缘edge服务器，实际上是解决大并发问题产生的分布式集群结构。SRS的边缘可以指定多个源站，
-在源站出现故障时会自动切换到下一个源站，不影响用户观看，具有最佳的容错性，用户完全不会觉察。
+观众连接边缘，边缘从源站拉流：
+
+```text
+                                             +--------------------+
+RTMP viewers -----+                     +----+ SRS Origin Server  +
+                  |   +-------------+   |    +--------------------+
+                  +---+ srs-proxy   +---+
+                  |   | PROXY_EDGE  |   |    +--------------------+
+HTTP-FLV viewers -+   +-------------+   +----+ SRS Origin Server  +
+                                             +--------------------+
+```
+
+* **源站** — 通过心跳注册到proxy的SRS服务器。proxy的负载均衡器为每路流选一个源站，所以只要这个源站存活，这路流就一直来自同一个源站。参考[Origins](#origins)。
+* **边缘** — 一个或多个开启了`PROXY_EDGE=on`的proxy。每个proxy有自己的拉流：有三个边缘proxy时，源站对一路流最多看到三个播放。
+* **源站集群** — 同一个proxy也是[源站集群](./origin-cluster.md)：有多个源站时，它把流分散到这些源站上。
+
+## Quick Start
+
+编译proxy，需要Go 1.25以上版本，得到`bin/srs-proxy`：
+
+```bash
+git clone https://github.com/ossrs/srs.git
+cd srs && make bin/srs-proxy
+```
+
+以边缘模式启动proxy：
+
+```bash
+env PROXY_EDGE=on PROXY_RTMP_SERVER=1935 PROXY_HTTP_SERVER=8080 \
+    PROXY_SYSTEM_API=12025 PROXY_LOAD_BALANCER_TYPE=memory \
+    ./bin/srs-proxy
+```
+
+启动一个源站，它会注册到proxy的`12025`端口：
+
+```bash
+docker run --rm -it --net=host \
+  --env SRS_RTMP_LISTEN=19351 --env SRS_HTTP_API_ENABLED=on --env SRS_HTTP_API_LISTEN=19851 \
+  --env SRS_HTTP_SERVER_ENABLED=on --env SRS_HTTP_SERVER_LISTEN=8081 \
+  --env SRS_VHOST_HTTP_REMUX_ENABLED=on \
+  --env SRS_HEARTBEAT_ENABLED=on --env SRS_HEARTBEAT_INTERVAL=9 --env SRS_HEARTBEAT_DEVICE_ID=origin1 \
+  --env SRS_HEARTBEAT_URL=http://127.0.0.1:12025/api/v1/srs/register --env SRS_HEARTBEAT_PORTS=on \
+  ossrs/srs:8 ./objs/srs -e
+```
+
+> Note: `--net=host`只在Linux下可用。源站在心跳中上报自己的IP，proxy必须能通过这个IP访问源站。
+
+通过边缘推流：
+
+```bash
+ffmpeg -re -i ./trunk/doc/source.flv -c copy -f flv rtmp://localhost/live/livestream
+```
+
+从边缘播放，可以同时打开多个播放器：
+
+```bash
+ffplay rtmp://localhost/live/livestream
+ffplay http://localhost:8080/live/livestream.flv
+```
+
+查看源站：不管有多少播放器，它只有一个推流和一个播放，也就是边缘的拉流：
+
+```bash
+curl -s http://localhost:19851/api/v1/clients
+```
 
 ## Config
 
-edge属于vhost的配置，将某个vhost配置为edge后，该vhost会回源取流（播放时）或者将流转发
-给源站（发布时）。
+proxy使用环境变量配置，不用配置文件。边缘的环境变量对proxy的所有流和vhost都生效：
+
+| 环境变量 | 取值 | 默认值 | 说明 |
+|---|---|---|---|
+| `PROXY_EDGE` | `on`、`off` | `off` | 开启边缘。关闭时，每个观众各自连接源站。 |
+| `PROXY_EDGE_PROTOCOL` | `rtmp`、`flv`、`flvs` | `rtmp` | 边缘从源站拉流的方式：RTMP、HTTP-FLV或HTTPS-FLV。参考[FLV Upstream](#flv-upstream)。 |
+| `PROXY_EDGE_FOLLOW_CLIENT` | `on`、`off` | `off` | 用触发拉流的观众的协议来拉流。参考[Follow Client](#follow-client)。 |
+| `PROXY_EDGE_VHOST` | 主机名 | 空 | 不管观众用哪个vhost，都从源站的这个vhost拉流。为空时保持观众的vhost。参考[Transform Vhost](#transform-vhost)。 |
+| `PROXY_EDGE_GOP_CACHE` | `on`、`off` | `on` | 为后加入的观众缓存GOP。关闭时，后加入的观众收到metadata和sequence header后，要等下一个关键帧。 |
+
+遇到其他取值，proxy会拒绝启动，即使是`PROXY_EDGE=off`：
+
+* 开关只接受小写的`on`或`off`。
+* `PROXY_EDGE_PROTOCOL`只接受`rtmp`、`flv`或`flvs`。
+* `PROXY_EDGE_VHOST`只能是主机名，不能带端口、路径或查询参数。
+
+proxy的其他环境变量，比如端口和Redis负载均衡器，参考[源站集群](./origin-cluster.md#config)。
+
+## Origins
+
+边缘从proxy负载均衡器为这路流选中的源站拉流。有两种方式告诉proxy有哪些源站：
+
+* **心跳** — 每个SRS源站自己注册，配置`SRS_HEARTBEAT_ENABLED=on`、`SRS_HEARTBEAT_PORTS=on`，并把`SRS_HEARTBEAT_URL`设置为proxy的`http://<proxy>:12025/api/v1/srs/register`。多个源站并且需要故障切换时用这种方式。
+* **默认后端** — 一个固定的源站，没有心跳，比如其他的RTMP服务器：
+  * `PROXY_DEFAULT_BACKEND_ENABLED=on`
+  * `PROXY_DEFAULT_BACKEND_IP`和`PROXY_DEFAULT_BACKEND_RTMP`，它的IP和RTMP端口。
+  * `PROXY_DEFAULT_BACKEND_HTTP`，它的HTTP端口，用于HTTP-FLV拉流。
+  * `PROXY_DEFAULT_BACKEND_HTTPS`，它的HTTPS端口，用于HTTPS-FLV拉流。
+
+心跳会上报源站的端口：
+
+* `rtmp`，用于RTMP拉流。
+* `http`，HTTP服务器，用于HTTP-FLV拉流。
+* `https`，HTTPS服务器，开启`SRS_HTTP_SERVER_HTTPS_ENABLED=on`时上报，用于HTTPS-FLV拉流。
+
+有多个proxy时，请使用Redis负载均衡器，这样每个proxy对一路流会选中同一个源站。参考[源站集群](./origin-cluster.md)。
+
+## Failover
+
+拉流断开时，边缘会从另一个源站拉这路流，观众保持连接：
+
+* **什么算失败** — 源站连不上，或者和源站的连接断开。
+* **下一个源站** — 边缘向负载均衡器要这路流的另一个源站，排除失败的那个。只有一个源站时，比如默认后端，它会重试这个源站，源站重启后就能恢复。
+* **重试** — 已经播放过的拉流会立即替换。一次尝试失败后，边缘等1秒再试。
+* **放弃** — 如果拉流持续失败30秒，没有从任何源站收到媒体数据，边缘会关闭这路流的观众，让播放器重连或者报错。C++的边缘则会一直重试。
+* **新的流状态** — 新的拉流开始时，边缘会清空缓存。每个观众，以及之后加入的观众，都会收到新源站的metadata、sequence header和GOP。
+* **时间戳** — 按新源站发送的时间戳透传，不做修正。故障切换时观众可能看到时间戳跳变。FFmpeg会继续播放；不能处理跳变的播放器可能需要重连。
+
+新的源站必须有这路流：
+
+* 编码器通过边缘推流时，它的源站挂了它会重连，并推到拉流切换到的那个源站。
+* 同一路流推到了多个源站时，拉流会马上切换到其中一个。
+* 还没有这路流的源站会挂起这个拉流，直到流推上来，和它挂起任何播放器一样。
+
+源站上的推流停止不算失败：源站会挂起拉流，流重新推上来后观众继续播放。
+
+## FLV Upstream
+
+边缘默认用RTMP拉流。若要拉源站的HTTP-FLV或HTTPS-FLV，设置`PROXY_EDGE_PROTOCOL`：
+
+* `flv` — 从源站的`http`端口拉`http://<origin>:<http port>/<app>/<stream>.flv`。
+* `flvs` — 从源站的`https`端口拉`https://<origin>:<https port>/<app>/<stream>.flv`。用`SRS_HTTP_SERVER_HTTPS_ENABLED=on`开启源站的HTTPS服务器，这样它的心跳会上报这个端口。
+
+FLV拉流的工作方式：
+
+* **Host** — 请求的Host是流的vhost，和RTMP的tcUrl携带vhost一样。默认vhost时，Host是源站的地址。
+* **查询参数** — 触发拉流的观众的查询参数会带给源站。
+* **证书** — 不校验源站的证书，C++的边缘也不校验：源站通过IP访问，一般使用SRS的自签名证书。
+* **观众** — 边缘仍然从这个拉流同时服务RTMP和HTTP-FLV观众。
+
+用FLV拉流时，请关闭源站的`guess_has_av`：
 
 ```bash
-vhost __defaultVhost__ {
-    # The config for cluster.
-    cluster {
-        # The cluster mode, local or remote.
-        #       local: It's an origin server, serve streams itself.
-        #       remote: It's an edge server, fetch or push stream to origin server.
-        # default: local
-        mode            remote;
-
-        # For edge(mode remote), user must specifies the origin server
-        # format as: <server_name|ip>[:port]
-        # @remark user can specifies multiple origin for error backup, by space,
-        # for example, 192.168.1.100:1935 192.168.1.101:1935 192.168.1.102:1935
-        origin          127.0.0.1:1935 localhost:1935;
-
-        # For edge(mode remote), whether open the token traverse mode,
-        # if token traverse on, all connections of edge will forward to origin to check(auth),
-        # it's very important for the edge to do the token auth.
-        # the better way is use http callback to do the token auth by the edge,
-        # but if user prefer origin check(auth), the token_traverse if better solution.
-        # default: off
-        token_traverse  off;
-
-        # For edge(mode remote), the vhost to transform for edge,
-        # to fetch from the specified vhost at origin,
-        # if not specified, use the current vhost of edge in origin, the variable [vhost].
-        # default: [vhost]
-        vhost           same.edge.srs.com;
-
-        # For edge(mode remote), when upnode(forward to, edge push to, edge pull from) is srs,
-        # it's strongly recommend to open the debug_srs_upnode,
-        # when connect to upnode, it will take the debug info,
-        # for example, the id, source id, pid.
-        # please see https://ossrs.net/lts/zh-cn/docs/v4/doc/log
-        # default: on
-        debug_srs_upnode    on;
-    }
-}
+--env SRS_VHOST_HTTP_REMUX_GUESS_HAS_AV=off
 ```
 
-可配置`多个`源站，在故障时会切换到下一个源站。
+`guess_has_av`默认开启，此时源站根据它发出的最初几个消息，来设置FLV头的音频和视频标志。如果观众在流推上来之前就触发了拉流，最初的消息可能没有音频，源站会在FLV流中去掉音频，观众就只有视频。设置`guess_has_av off`后，源站会同时设置两个标志，音频就能到达。
 
-## Example
+## Follow Client
 
-下面举例说明如何配置一个源站和集群。
+设置`PROXY_EDGE_FOLLOW_CLIENT=on`后，由触发拉流的观众决定拉流的协议：
 
-源站配置，参考`origin.conf`：
+* RTMP观众触发RTMP拉流。
+* HTTP-FLV观众触发HTTP-FLV拉流，即使设置了`PROXY_EDGE_PROTOCOL=flvs`，因为proxy只通过普通的HTTP服务观众。
 
-```bash
-listen              19350;
-pid                 objs/origin.pid;
-srs_log_file        ./objs/origin.log;
-vhost __defaultVhost__ {
-}
-```
-
-边缘配置，参考`edge.conf`：
-
-```bash
-listen              1935;
-pid                 objs/edge.pid;
-srs_log_file        ./objs/edge.log;
-vhost __defaultVhost__ {
-    cluster {
-        mode            remote;
-        origin          127.0.0.1:19350;
-    }
-}
-```
-
-## HLS Edge
-
-Edge指的是RTMP边缘，也就是说，配置为Edge后，流推送到源站（Origin）时，Edge不会切片生成HLS。
-
-HLS切片配置在源站，只有源站会在推流上来就产生HLS切片。边缘只有在访问时才会回源（这个时候
-也会生成HLS，但单独访问边缘的HLS是不行的）。
-
-也就是说，HLS的边缘需要使用WEB服务器缓存，譬如nginx反向代理，squid，或者traffic server等。
-
-## Downstream Edge
-
-下行边缘指的是下行加速边缘，即客户端播放边缘服务器的流，边缘服务器从上层或源站取流。
-
-SRS下行边缘是非常重要的功能，需要考虑以下因素：
-* 以后支持多进程时结构变动最小。
-* 和目前所有功能的对接良好。
-* 支持平滑切换，源站和边缘两种角色。
-
-权衡后，SRS下行边缘的结构设计如下：
-* 客户端连接到SRS
-* 开始播放SRS的流
-* 若流存在则直接播放。
-* 若流不存在，则从源站开始取流。
-* 其他其他流的功能，譬如转码/转发/采集等等。
-
-核心原则是：
-* 边缘服务器在没有流时，向源站拉取流。
-* 当流建立起来后，边缘完全变成源站服务器，对流的处理逻辑保持一致。
-* 支持回多个源站，错误时切换。这样可以支持上层服务器热备。
-
-备注：RTMP多进程（计划中）的核心原则是用多进程作为完全镜像代理，连接到本地的服务器
-（源站或边缘），完全不考虑其他业务因素，透明代理。这样可以简单，而且利用多CPU能力。
-HTTP多进程是不考虑支持的，用NGINX是最好选择，SRS的HTTP服务器只是用在嵌入式设备中，
-没有性能要求的场合。
-
-## Upstream Edge
-
-上行边缘指的是上行推流加速，客户端推流到边缘服务器，边缘将流转发给源站服务器。
-
-考虑到下行和上行可能同时发生在一台边缘服务器，所以上行边缘只能用最简单的代理方式，
-完全将流代理到上层或源站服务器。也就是说，只有在下行边缘时，边缘服务器才会启用其他
-的功能，譬如HLS转发等等。
-
-上行边缘主要流程是：
-* 客户端连接到SRS
-* 开始推流到SRS。
-* 开始转发到源站服务器。
-
-## EdgeState
-
-边缘的状态图分析如下：
-
-![RTMP-HLS-latency](/img/doc-main-concepts-edge-002.jpg)
-
-注意：这种细节的文档很难保持不变，以代码为准。
-
-## 边缘的难点
-
-RTMP边缘对于SRS来讲问题不大，主要是混合了reload和HLS功能的边缘服务器，会是一个难点。
-
-譬如，用户在访问边缘上的HLS流时，是使用nginx反向代理回源，还是使用RTMP回源后在边缘切片？
-对于前者，需要部署srs作为RTMP边缘，nginx作为HLS边缘，管理两个服务器自然是比一个要费劲。
-若使用后者，即RTMP回源后边缘切片，能节省骨干带宽，只有一路回源，难点在于访问HLS时要发起
-RTMP回源连接。
-
-正因为业务逻辑会是边缘服务器的难点，所以SRS对于上行边缘，采取直接代理方式，并没有采取
-边缘缓存方式。所谓边缘缓存方式，即推流到边缘时边缘也会当作源站直接缓存（作为源站），
-然后转发给源站。边缘缓存方式看起来先进，这个边缘节点不必回源，实际上加大了集群的逻辑难度，
-不如直接作为代理方式简单。
-
-## WebRTC Edge
-
-目前Edge Cluster只支持RTMP和HTTP-FLV模式，不支持WebRTC。新的WebRTC集群正在计划中了，
-参考 [#4402](https://github.com/ossrs/srs/discussions/4402) 的详细说明。
-
-注意你可以用新的 [Origin Cluster](./origin-cluster.md) 支持WebRTC，它也可以在一定
-程度上扩展流的支持的路数。当然，如果你需要扩展单个六支持的播放的数量，你还是需要等待新的Edge 
-Cluster。
+之后任何协议的观众都加入这个拉流。开启follow client后，不使用`PROXY_EDGE_PROTOCOL`。
 
 ## Transform Vhost
 
-一般CDN都支持上行和下行边缘加速，上行和下行的域名是分开的，譬如上行使用`up.srs.com`，下行使用`down.srs.com`，这样可以使用不同的设备组，避免下行影响下行之类。
+CDN一般推流和播放使用不同的域名，比如`up.example.com`和`down.example.com`，而源站上这路流只有一个vhost。
 
-用户在推流到`up.srs.com`时，边缘使用edge模式，回源时也是用的`up.srs.com`，到源站还是`up.srs.com`，所以播放`down.srs.com`这个vhost的流时就播放不了用户推的那个流。因此需要edge在回源时transform vhost，也就是转换vhost。
+设置`PROXY_EDGE_VHOST`，从源站的这个vhost拉所有的流：
 
-解决方案：在最上层edge，可以配置回源的vhost，默认使用当前的vhost。譬如上行`up.srs.com`，可以指定回源`down.srs.com`;配置时指定`vhost down.srs.com;`就可以了。
+```bash
+env PROXY_EDGE=on PROXY_EDGE_VHOST=origin.example.com ... ./bin/srs-proxy
+```
 
-具体配置参考上面的Config。
+变化如下：
 
-Winlin 2015.4
+* **拉流** — 观众tcUrl中的主机名换成这个vhost，端口保留，所以`rtmp://down.example.com/live`会拉`rtmp://origin.example.com/live`。FLV拉流把这个vhost作为Host发送。
+* **共享** — 所有域名的观众共享这路流的一个拉流。
+* **推流** — RTMP推流的tcUrl也同样转换，所以它会推到观众拉的那路流。
+* **保留** — app、流名称和它的查询参数。
+
+这个环境变量对整个proxy生效。不支持C++边缘的`[vhost]`变量：若要保持每个观众的vhost，请让`PROXY_EDGE_VHOST`为空。
+
+## Publish Through the Edge
+
+编码器可以推流到边缘，边缘把流送到源站：
+
+* **源站** — 推流会送到负载均衡器为这路流选中的源站，也就是这路流观众的拉流所用的源站。边缘上这路流的观众通过拉流播放它。
+* **Vhost** — 设置了`PROXY_EDGE_VHOST`时，RTMP推流会带着这个vhost到源站。
+* **故障切换** — 选中的源站连不上时，RTMP推流会改推到另一个源站，只试一次。源站有响应但拒绝推流时，比如这路流已经有推流了，不会重试。
+* **其他协议** — WebRTC（WHIP）和SRT推流和关闭边缘时一样送到源站，使用它们自己的vhost。
+
+边缘不保留推流的本地副本：推流总在源站上，观众总是读拉流。
+
+## Viewers Not on the Edge
+
+边缘服务RTMP和HTTP-FLV观众。其他观众和关闭边缘时一样，每个观众一个连接到源站：
+
+* HTTP-TS、AAC和MP3观众。C++的边缘曾经从它的拉流服务这些观众。
+* HLS，proxy按流代理HLS。参考[HLS Edge](#hls-edge)。
+* WebRTC（WHEP）和SRT观众。参考[WebRTC Edge](#webrtc-edge)。
+
+## Dropped from the C++ Edge
+
+C++边缘的这些功能，proxy边缘没有：
+
+* **`token_traverse`** — 源站会检查边缘的每个观众。每路流只有一个拉流时，源站只能看到触发拉流的观众和它的参数，所以无法在源站检查每个观众。请在边缘前面检查观众。
+* **边缘的HTTP回调** — 边缘不为它的观众发送`on_play`或`on_stop`。源站的回调仍然会为拉流和推流触发：源站的`on_play`带的是第一个观众的参数，它的`on_stop`在最后一个观众离开约3秒后才到。
+* **`debug_srs_upnode`** — proxy不向源站发送SRS的调试信息。
+* **RTMP重定向** — C++边缘会跟随旧版源站集群（`origin_cluster`和`coworkers`）的RTMP重定向。proxy边缘不跟随：它的负载均衡器不记录每个源站上有哪些流。请通过proxy推流，这样一路流的推流和拉流会落到同一个源站。
+* **`origin a b c`列表** — 改为让源站通过心跳注册到proxy。参考[Origins](#origins)。
+* **按vhost的边缘配置** — 边缘的环境变量对整个proxy生效。
+
+## Migrate from mode remote
+
+SRS 8会拒绝`cluster.mode remote`的配置，以及`cluster`中的边缘配置项`origin`、`vhost`、`debug_srs_upnode`、`protocol`和`follow_client`。它也拒绝环境变量`SRS_VHOST_CLUSTER_MODE=remote`、`SRS_VHOST_CLUSTER_ORIGIN`和`SRS_VHOST_CLUSTER_PROTOCOL`。`mode local`仍然可以加载。
+
+把C++边缘迁移到proxy：
+
+1. 删除边缘vhost的`cluster`配置，或者只保留`mode local`。
+2. 在原来运行边缘的地方，用`PROXY_EDGE=on`运行`srs-proxy`，使用同样的端口，比如`PROXY_RTMP_SERVER=1935`和`PROXY_HTTP_SERVER=8080`。
+3. 让每个源站通过心跳注册到proxy，或者只有一个源站时设置默认后端。参考[Origins](#origins)。
+4. 把原来的配置项对应到环境变量：
+
+| C++边缘 | proxy边缘 |
+|---|---|
+| `mode remote;` | `PROXY_EDGE=on` |
+| `origin 10.0.0.1:1935 10.0.0.2:1935;` | 源站通过心跳注册 |
+| `protocol flv;` | `PROXY_EDGE_PROTOCOL=flv` |
+| `follow_client on;` | `PROXY_EDGE_FOLLOW_CLIENT=on` |
+| `vhost origin.example.com;` | `PROXY_EDGE_VHOST=origin.example.com` |
+| 边缘vhost的`gop_cache` | `PROXY_EDGE_GOP_CACHE` |
+| `token_traverse on;` | 已删除，参考[Dropped from the C++ Edge](#dropped-from-the-c-edge) |
+| `debug_srs_upnode on;` | 已删除 |
+| 边缘vhost的`http_hooks` | 已删除，请使用源站的回调 |
+
+5. 使用`PROXY_EDGE_PROTOCOL=flv`或`flvs`时，请关闭源站的`guess_has_av`。参考[FLV Upstream](#flv-upstream)。
+
+## HLS Edge
+
+边缘不缓存HLS。proxy把HLS请求转发给这路流的源站，由源站生成HLS文件。
+
+若要给大量观众分发HLS，请用NGINX或其他HTTP缓存来缓存源站的HTTP服务器。参考[HLS集群](./sample-hls-cluster.md)和[Nginx for HLS](./nginx-for-hls.md)。
+
+## WebRTC Edge
+
+边缘还不支持WebRTC的分发：proxy的每个WHEP观众在源站都有自己的会话。若要把大量WebRTC流分散到多个源站，请使用[源站集群](./origin-cluster.md)。
+
+## Examples
+
+* [RTMP边缘集群](./sample-rtmp-cluster.md)
+* [HTTP-FLV边缘集群](./sample-http-flv-cluster.md)
+* [RTMP源站集群](./sample-origin-cluster.md)
 
 ![](https://ossrs.net/gif/v1/sls.gif?site=ossrs.net&path=/lts/doc/zh/v7/edge)
-
-

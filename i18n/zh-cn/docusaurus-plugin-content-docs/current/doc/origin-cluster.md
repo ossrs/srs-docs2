@@ -34,13 +34,13 @@ SRS源站集群是一组源站服务器，用于大量流的场景。
 源站集群还增强了源服务器的可扩展性。例如，使用200个后端SRS源服务器，可以支持100个WebRTC流媒体，每个流媒体有200个观众，
 总共有20,000个连接。如果您在具有大量CPU核心的服务器上部署此集群，它将成为一个非常强大的媒体服务器。
 
-> Note：您还可以部署多个proxy server，或代理到其他媒体服务器，或与边缘集群一起工作，详细信息请参见[Design](#design)。
+> Note：您还可以部署多个proxy server，或代理到其他媒体服务器，详细信息请参见[Design](#design)。若每路流有大量观众，请开启proxy server的边缘模式，参考[Edge](./edge.md)。
 
 proxy server支持几乎所有SRS协议，包括RTMP、HTTP-FLV、HLS、WebRTC和SRT。详情请参见[Protocols](#protocols)。
 
 ## Build
 
-要构建proxy server，您需要安装Go 1.18以上版本。然后，您可以通过以下命令构建proxy server，
+要构建proxy server，您需要安装Go 1.25以上版本。然后，您可以通过以下命令构建proxy server，
 下面的命令会编译出可执行的二进制`bin/srs-proxy`：
 
 ```bash
@@ -247,8 +247,8 @@ proxy server通过环境变量配置。代理后端服务器支持的环境变�
 以下环境变量是关于proxy server本身的：
 
 * `PROXY_SYSTEM_API`: 系统 API 端口，允许源服务器向proxy server注册服务。默认：`12025`
-* `PROXY_STATIC_FILES`: 静态网页服务器的文件目录，如播放器。默认：`../trunk/research`
-* `PROXY_LOAD_BALANCER_TYPE`: 负载均衡类型，`memory` 或 `redis`。默认：`redis`
+* `PROXY_STATIC_FILES`: 静态网页服务器的文件目录，如播放器。默认：`./trunk/research`
+* `PROXY_LOAD_BALANCER_TYPE`: 负载均衡类型，`memory` 或 `redis`。默认：`memory`
 
 对于 Redis 负载均衡器，您需要设置以下环境变量：
 
@@ -262,12 +262,18 @@ proxy server通过环境变量配置。代理后端服务器支持的环境变�
 * `PROXY_DEFAULT_BACKEND_ENABLED`: 是否启用默认后端源服务器。默认：`off`
 * `PROXY_DEFAULT_BACKEND_IP`: 默认后端 IP。默认：`127.0.0.1`
 * `PROXY_DEFAULT_BACKEND_RTMP`: 默认后端 RTMP 端口。默认：`1935`
-* `PROXY_DEFAULT_BACKEND_HTTP`: 默认后端 HTTP 端口。默认：`8080`
+* `PROXY_DEFAULT_BACKEND_HTTP`: 默认后端 HTTP 端口。可选，没有默认值。
+* `PROXY_DEFAULT_BACKEND_HTTPS`: 默认后端 HTTPS 端口，边缘用它拉取HTTPS-FLV。可选，没有默认值。
 * `PROXY_DEFAULT_BACKEND_RTC`: 默认后端 WebRTC 端口，通过 UDP。默认：`8000`
 * `PROXY_DEFAULT_BACKEND_SRT`: 默认后端 SRT 端口。默认：`10080`
 * `PROXY_DEFAULT_BACKEND_API`: 默认后端 API 端口。默认：`1985`
 
 > 注意：默认后端源服务器是为任何 RTMP 服务器（如 nginx-rtmp）设计的，它不需要源服务器向proxy server注册。
+
+边缘模式为每路流只回源拉一次，再分发给它所有的RTMP和HTTP-FLV观众，它有自己的环境变量：
+
+* `PROXY_EDGE`: 是否开启边缘模式。默认：`off`
+* `PROXY_EDGE_PROTOCOL`、`PROXY_EDGE_FOLLOW_CLIENT`、`PROXY_EDGE_VHOST` 和 `PROXY_EDGE_GOP_CACHE`：参考[Edge](./edge.md#config)。
 
 ## Authentication
 
@@ -342,25 +348,23 @@ Browsers --+---HTTP-API--> K8s(Service) --Proxy--> SRS(pod A)
 > Note: 如果您想使用多个proxy server，您可以简单地部署更多并将它们连接到同一个 Redis 服务器。这些proxy server将协同工作以支持大量流。
 > 这种架构是可扩展的。
 
-使用此架构，您可以支持大量流，然后使用边缘服务器来支持多个观众。
+使用此架构，您可以支持大量流。若每路流也有大量观众，请用`PROXY_EDGE=on`开启这些proxy server的边缘模式：每个proxy server从源站只拉一次流，再分发给它所有的RTMP和HTTP-FLV观众。参考[Edge](./edge.md)。
 
 ```text
-+------------------+                                               +--------------------+
-+ SRS Edge Server  +--+                                    +-------+ SRS Origin Server  +
-+------------------+  +                                    +       +--------------------+
-                      +                                    +
-+------------------+  +     +-----------------------+      +       +--------------------+
-+ SRS Edge Server  +--+-----+ SRS Proxy(Deployment) +------+-------+ SRS Origin Server  +
-+------------------+  +     +-----------------------+      +       +--------------------+
-                      +                                    +
-+------------------+  +                                    +       +--------------------+
-+ SRS Edge Server  +--+                                    +-------+ SRS Origin Server  +
-+------------------+                                               +--------------------+
++------------------------+                          +--------------------+
++ SRS Proxy(PROXY_EDGE)  +--+               +-------+ SRS Origin Server  +
++------------------------+  +               +       +--------------------+
+                            +               +
++------------------------+  +               +       +--------------------+
++ SRS Proxy(PROXY_EDGE)  +--+---(Redis)-----+-------+ SRS Origin Server  +
++------------------------+  +               +       +--------------------+
+                            +               +
++------------------------+  +               +       +--------------------+
++ SRS Proxy(PROXY_EDGE)  +--+               +-------+ SRS Origin Server  +
++------------------------+                          +--------------------+
 ```
 
-> Note: 使用此架构，您可以构建一个非常大的媒体系统，支持大量流和观众。维护这个系统非常复杂，所以只有在必要时才使用它。
-
-实际上，proxy server也可以与 SRS 边缘服务器一起工作，但这不是典型的架构。
+> Note: 使用此架构，您可以构建一个非常大的媒体系统，支持大量流和观众。这些proxy server共用Redis负载均衡器，所以对同一路流会选中同一个源站。
 
 ## Protocols
 
@@ -379,6 +383,7 @@ Browsers --+---HTTP-API--> K8s(Service) --Proxy--> SRS(pod A)
 
 - [x] 单节点proxy server，使用内存存储状态。
 - [x] Redis：连接到 Redis 服务器以同步状态。
+- [x] Edge：每路RTMP或HTTP-FLV流只回源拉一次，分发给它所有的观众，参考[Edge](./edge.md)。
 - [ ] MESH：连接到其他proxy server以同步状态。
 - [ ] HTTP-API：提供一个 HTTP API，收集所有源服务器的指标。
 - [ ] Exporter：提供一个 Prometheus exporter，导出proxy server的指标。
@@ -402,6 +407,7 @@ curl -X POST http://127.0.0.1:12025/api/v1/srs/register \
           "pid": "42583",
           "rtmp": ["19352"],
           "http": ["8082"],
+          "https": ["8092"],
           "api": ["19853"],
           "srt": ["10082"],
           "rtc": ["udp://0.0.0.0:8001"]
@@ -415,6 +421,7 @@ curl -X POST http://127.0.0.1:12025/api/v1/srs/register \
 * `pid`: 必填，后端服务器的进程 ID。用于识别进程是否重启。
 * `rtmp`: 必填，后端服务器的 RTMP 监听端点。proxy server将通过此端口连接后端服务器以使用 RTMP 协议。
 * `http`: 可选，后端服务器的 HTTP 监听端点。proxy server将通过此端口连接后端服务器以使用 HTTP-FLV 或 HTTP-TS 协议。
+* `https`: 可选，后端服务器的 HTTPS 监听端点，SRS 开启 HTTPS 服务器时会上报。边缘在`PROXY_EDGE_PROTOCOL=flvs`时通过此端口拉取 HTTPS-FLV。
 * `api`: 可选，后端服务器的 HTTP API 监听端点。proxy server将通过此端口连接后端服务器以使用 HTTP-API，例如 WHIP 和 WHEP。
 * `srt`: 可选，后端服务器的 SRT 监听端点。proxy server将通过此端口连接后端服务器以使用 SRT 协议。
 * `rtc`: 可选，后端服务器的 WebRTC 监听端点。proxy server将通过此端口连接后端服务器以使用 WebRTC 协议。

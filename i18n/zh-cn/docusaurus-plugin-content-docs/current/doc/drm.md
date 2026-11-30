@@ -10,7 +10,7 @@ hide_table_of_contents: false
 DRM重要的功能就是防盗链，只有允许的用户，才能访问服务器的流。有多种DRM的方式：
 * referer防盗链：检查用户从哪个网站过来的。譬如不是从公司的页面过来的人都不让看。
 * token防盗链：用户在播放时，必须先申请token，SRS会回调http检查这个token合法性。
-* FMS token tranverse：边缘RTMP服务器收到每个连接，都去上行节点验证，即token穿越认证。
+* FMS token tranverse：边缘RTMP服务器收到每个连接，都去上行节点验证，即token穿越认证。SRS已删除这个功能。
 * Access服务器：专门的access服务器负责DRM。譬如adobe的access服务器。
 * 推流认证：adobe的RTMP推流时，支持几种认证方式，这个也可以归于防盗链概念。
 
@@ -96,30 +96,10 @@ FMS的edge和FMS的origin使用私有协议，使用一个连接回源取数据�
 token认证建议使用http方式，也就是说客户端连接到边缘时，边缘使用http回调方式验证token。
 像fms那种token穿越，是需要走RTMP协议，其他开源服务器一般都不支持这种方式（中国特色）。
 
-SRS可以支持类似fms的token穿越，不过实现方式稍微有区别，不是采用fms edge的私有协议，
-而是每次新开一个连接回源验证，验证通过后边缘才提供服务。也就是边缘先做一个完全的代理。
-
-SRS这种方式的特点是：
-* 在token认证上，能和fms源站对接，fms源站感觉不到什么区别。
-* 每次边缘都会新开连接去验证，开销会大一些；而且只限于connect事件验证，马上验证过后就会收到disconnect事件。
-* 会导致源站的短连接过多（连接验证token，断开），不过可以加一层fms edge解决，这样比所有都是fms edge要好。
-
-对于源站短连接过多的问题，可以加一层fms边缘缓解，假设1000个客户端连接到边缘：
-* srs => 客户fms 这种方案，会有1000个连接去回源验证，然后断开。
-* srs => cdn-fms => 客户fms 这种方案，会有1000个连接去cdn的fms去验证，只有1个连接去客户那边验证。
-
-SRS的token穿越(traverse)的配置，参考`edge.token.traverse.conf`：
-
-```bash
-listen              1935;
-vhost __defaultVhost__ {
-    cluster {
-        mode            remote;
-        origin          127.0.0.1:19350;
-        token_traverse  on;
-    }
-}
-```
+SRS曾经支持类似fms的token穿越，不过实现方式稍微有区别，不是采用fms edge的私有协议，
+而是每次新开一个连接回源验证，验证通过后边缘才提供服务。这个功能已删除：配置了`token_traverse`，
+SRS会拒绝启动。SRS 8的边缘是Go proxy，每个流只回源拉流一次，带的是第一个播放者的参数，
+所以源站无法验证每个播放者。请在边缘之前验证播放者，参考[Dropped from the C++ Edge](./edge.md#dropped-from-the-c-edge)。
 
 ## Access服务器
 
