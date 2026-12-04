@@ -144,7 +144,7 @@ proxy的其他环境变量，比如端口和Redis负载均衡器，参考[源站
 拉流断开时，边缘会从另一个源站拉这路流，观众保持连接：
 
 * **什么算失败** — 源站连不上，或者和源站的连接断开。
-* **下一个源站** — 边缘向负载均衡器要这路流的另一个源站，排除失败的那个。只有一个源站时，比如默认后端，它会重试这个源站，源站重启后就能恢复。
+* **下一个源站** — 连接断开时，边缘会重新从这路流的源站拉流，它的推流可能还在这个源站上。源站连不上时，边缘向负载均衡器要这路流的另一个源站，排除所有连不上的源站。只有一个源站时，比如默认后端，它会重试这个源站，源站重启后就能恢复。
 * **重试** — 已经播放过的拉流会立即替换。一次尝试失败后，边缘等1秒再试。
 * **放弃** — 如果拉流持续失败30秒，没有从任何源站收到媒体数据，边缘会关闭这路流的观众，让播放器重连或者报错。C++的边缘则会一直重试。
 * **新的流状态** — 新的拉流开始时，边缘会清空缓存。每个观众，以及之后加入的观众，都会收到新源站的metadata、sequence header和GOP。
@@ -219,6 +219,12 @@ env PROXY_EDGE=on PROXY_EDGE_VHOST=origin.example.com ... ./bin/srs-proxy
 
 边缘不保留推流的本地副本：推流总在源站上，观众总是读拉流。
 
+## HTTP Hooks
+
+边缘为所有观众只拉一次流，所以源站的`on_play`只能看到这个拉流，带的是触发拉流的观众的参数，它的`on_stop`在最后一个观众离开约3秒后才到。要检查每个观众，请使用proxy自己的回调`PROXY_HOOKS_ON_PLAY`和`PROXY_HOOKS_ON_STOP`：边缘在每个RTMP和HTTP-FLV观众加入拉流前调用`on_play`，在它离开时调用`on_stop`。参考[proxy的HTTP回调](./origin-cluster.md#http-hooks)。
+
+用proxy的回调检查每个观众时，不要在源站的`on_play`中再次为边缘的拉流检查token，或者按IP放行边缘。拉流重试时使用触发拉流的观众的token，所以会过期或只能用一次的token会让源站拒绝重试，并关闭这路流的所有观众。
+
 ## Viewers Not on the Edge
 
 边缘服务RTMP和HTTP-FLV观众。其他观众和关闭边缘时一样，每个观众一个连接到源站：
@@ -231,8 +237,7 @@ env PROXY_EDGE=on PROXY_EDGE_VHOST=origin.example.com ... ./bin/srs-proxy
 
 C++边缘的这些功能，proxy边缘没有：
 
-* **`token_traverse`** — 源站会检查边缘的每个观众。每路流只有一个拉流时，源站只能看到触发拉流的观众和它的参数，所以无法在源站检查每个观众。请在边缘前面检查观众。
-* **边缘的HTTP回调** — 边缘不为它的观众发送`on_play`或`on_stop`。源站的回调仍然会为拉流和推流触发：源站的`on_play`带的是第一个观众的参数，它的`on_stop`在最后一个观众离开约3秒后才到。
+* **`token_traverse`** — 源站会检查边缘的每个观众。每路流只有一个拉流时，源站只能看到触发拉流的观众和它的参数，所以无法在源站检查每个观众。请改用proxy的回调检查每个观众。参考[HTTP Hooks](#http-hooks)。
 * **`debug_srs_upnode`** — proxy不向源站发送SRS的调试信息。
 * **RTMP重定向** — C++边缘会跟随旧版源站集群（`origin_cluster`和`coworkers`）的RTMP重定向。proxy边缘不跟随：它的负载均衡器不记录每个源站上有哪些流。请通过proxy推流，这样一路流的推流和拉流会落到同一个源站。
 * **`origin a b c`列表** — 改为让源站通过心跳注册到proxy。参考[Origins](#origins)。
@@ -257,9 +262,9 @@ SRS 8会拒绝`cluster.mode remote`的配置，以及`cluster`中的边缘配置
 | `follow_client on;` | `PROXY_EDGE_FOLLOW_CLIENT=on` |
 | `vhost origin.example.com;` | `PROXY_EDGE_VHOST=origin.example.com` |
 | 边缘vhost的`gop_cache` | `PROXY_EDGE_GOP_CACHE` |
-| `token_traverse on;` | 已删除，参考[Dropped from the C++ Edge](#dropped-from-the-c-edge) |
+| `token_traverse on;` | `PROXY_HOOKS_ON_PLAY`，参考[HTTP Hooks](#http-hooks) |
 | `debug_srs_upnode on;` | 已删除 |
-| 边缘vhost的`http_hooks` | 已删除，请使用源站的回调 |
+| 边缘vhost的`http_hooks` | `PROXY_HOOKS_ON_*`，参考[HTTP Hooks](#http-hooks) |
 
 5. 使用`PROXY_EDGE_PROTOCOL=flv`或`flvs`时，请关闭源站的`guess_has_av`。参考[FLV Upstream](#flv-upstream)。
 

@@ -226,9 +226,9 @@ Description about some fields:
 
 > Note: Edge token traverse, where an edge checked each client by a connect to its origin, is removed, and
 > `token_traverse` or `SRS_VHOST_CLUSTER_TOKEN_TRAVERSE` makes SRS refuse to start. Since SRS 8 the edge is
-> the Go proxy, which sends no HTTP hooks for its viewers: the origin's `on_play` fires once for the edge's
-> pull of a stream, with the params of the first viewer. Check the viewers in front of the edge, see
-> [Dropped from the C++ Edge](./edge.md#dropped-from-the-c-edge).
+> the Go proxy: the origin's `on_play` fires once for the edge's pull of a stream, with the params of the
+> first viewer. Check each viewer with the proxy's `PROXY_HOOKS_ON_PLAY` and `PROXY_HOOKS_ON_STOP`, see
+> [HTTP Hooks of the edge](./edge.md#http-hooks).
 
 > Note: You can refer to the hooks.callback.vhost.com example in the conf/full.conf configuration file.
 

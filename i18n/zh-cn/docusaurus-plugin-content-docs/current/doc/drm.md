@@ -99,7 +99,7 @@ token认证建议使用http方式，也就是说客户端连接到边缘时，�
 SRS曾经支持类似fms的token穿越，不过实现方式稍微有区别，不是采用fms edge的私有协议，
 而是每次新开一个连接回源验证，验证通过后边缘才提供服务。这个功能已删除：配置了`token_traverse`，
 SRS会拒绝启动。SRS 8的边缘是Go proxy，每个流只回源拉流一次，带的是第一个播放者的参数，
-所以源站无法验证每个播放者。请在边缘之前验证播放者，参考[Dropped from the C++ Edge](./edge.md#dropped-from-the-c-edge)。
+所以源站无法验证每个播放者。请用proxy的回调验证每个播放者，参考[边缘的HTTP Hooks](./edge.md#http-hooks)。
 
 ## Access服务器
 
