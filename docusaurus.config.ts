@@ -47,7 +47,7 @@ const config: Config = {
           lastVersion: '6.0',
           versions: {
             current: {label: '8.0 (Unstable) 🚧🚀', path: 'v8'},
-            '7.0': {label: '7.0 (Unstable) 🚧🚀', path: 'v7'},
+            '7.0': {label: '7.0 (Stable) ✅', path: 'v7', banner: 'none'},
             '6.0': {label: '6.0 (Stable) ✅', path: 'v6'},
             '5.0': {label: '5.0 (Archived) 📦', path: 'v5'},
             '4.0': {label: '4.0 (Archived) 📦', path: 'v4'},

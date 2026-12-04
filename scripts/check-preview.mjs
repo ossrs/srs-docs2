@@ -68,6 +68,15 @@ await expectPage('/lts/zh-cn/', [
   '高效',
 ]);
 
+// SRS 6.0 and 7.0 are both stable: neither shows the unreleased or unmaintained banner.
+for (const locale of ['en-us', 'zh-cn']) {
+  for (const version of ['v6', 'v7']) {
+    const path = `/lts/${locale}/docs/${version}/doc/introduction`;
+    const body = await expectPage(path);
+    assert(!body.includes('theme-doc-version-banner'), `${path} shows a version banner`);
+  }
+}
+
 for (const locale of ['en-us', 'zh-cn']) {
   for (const version of ['v4', 'v5', 'v6', 'v7', 'v8']) {
     const path = `/lts/${locale}/docs/${version}/doc/introduction`;
