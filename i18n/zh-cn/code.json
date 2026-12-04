@@ -263,5 +263,86 @@
   "theme.SearchBar.label": {
     "message": "Search",
     "description": "The ARIA label and placeholder for search button"
+  },
+  "homepage.tagline": {
+    "message": "简单高效的实时视频服务器"
+  },
+  "homepage.heroDescription": {
+    "message": "通过RTMP、SRT或WebRTC推流，再用HLS、HTTP-FLV、WebRTC等协议在任何地方播放。自2013年起以MIT协议开源。"
+  },
+  "homepage.viewOnGitHub": {
+    "message": "在GitHub上查看"
+  },
+  "homepage.quickStart": {
+    "message": "快速体验"
+  },
+  "homepage.quickStart.run": {
+    "message": "运行SRS"
+  },
+  "homepage.quickStart.publish": {
+    "message": "推流"
+  },
+  "homepage.quickStart.play": {
+    "message": "在浏览器中播放"
+  },
+  "homepage.quickStart.guide": {
+    "message": "阅读Docker指南"
+  },
+  "homepage.arch.title": {
+    "message": "SRS如何工作"
+  },
+  "homepage.arch.description": {
+    "message": "编码器、浏览器和应用连接到SRS代理，由代理将每路流路由到服务它的源站。"
+  },
+  "homepage.arch.link": {
+    "message": "了解源站集群"
+  },
+  "homepage.arch.webrtcClients": {
+    "message": "WebRTC客户端"
+  },
+  "homepage.arch.liveClients": {
+    "message": "直播客户端"
+  },
+  "homepage.arch.encoders": {
+    "message": "FFmpeg、OBS、编码器"
+  },
+  "homepage.arch.players": {
+    "message": "H5、VLC、ffplay播放器"
+  },
+  "homepage.arch.proxy": {
+    "message": "SRS代理"
+  },
+  "homepage.arch.proxyDescription": {
+    "message": "将每路流路由到服务它的源站；多个代理通过Redis共享路由"
+  },
+  "homepage.arch.origins": {
+    "message": "SRS源站"
+  },
+  "homepage.arch.origin": {
+    "message": "源站"
+  },
+  "homepage.arch.forward": {
+    "message": "转发每路流"
+  },
+  "homepage.arch.heartbeat": {
+    "message": "通过心跳注册"
+  },
+  "homepage.arch.storage": {
+    "message": "云存储，HLS和DASH"
+  },
+  "homepage.arch.vod": {
+    "message": "点播系统，DVR录制FLV和MP4"
+  },
+  "homepage.why.title": {
+    "message": "为什么选择SRS"
+  },
+  "homepage.community.title": {
+    "message": "开源，由社区共建"
+  },
+  "homepage.community.description": {
+    "message": "SRS以MIT协议公开开发。欢迎提问、报告问题和提交PR。"
+  },
+  "homepage.community.contribute": {
+    "message": "参与贡献"
   }
 }

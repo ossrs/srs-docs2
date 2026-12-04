@@ -1,0 +1,100 @@
+.scroller {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.diagram {
+  --fg: #1f2328;
+  --muted: #59636e;
+  --box: #f6f8fa;
+  --line: #d0d7de;
+  --group: #0969da;
+  --arrow: #8c959f;
+  --srs: #fff1e5;
+  --srs-line: #bc4c00;
+  --proxy: #ddf4ff;
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  height: auto;
+  margin: 0 auto;
+  font-family: var(--ifm-font-family-base);
+}
+
+:global(html[data-theme='dark']) .diagram {
+  --fg: #e6edf3;
+  --muted: #9198a1;
+  --box: #161b22;
+  --line: #3d444d;
+  --group: #58a6ff;
+  --arrow: #6e7681;
+  --srs: #3d1d00;
+  --srs-line: #f0883e;
+  --proxy: #0c2d6b;
+}
+
+.diagram text {
+  fill: var(--fg);
+  font-size: 15px;
+}
+
+.diagram .mid {
+  text-anchor: middle;
+}
+
+.diagram .title {
+  font-weight: 600;
+}
+
+.diagram .label {
+  fill: var(--muted);
+  font-size: 13px;
+}
+
+.diagram .sub {
+  fill: var(--muted);
+  font-size: 13px;
+  text-anchor: middle;
+}
+
+.diagram .row {
+  fill: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.box {
+  fill: var(--box);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.group {
+  fill: none;
+  stroke: var(--group);
+  stroke-width: 2;
+}
+
+.srs {
+  fill: var(--srs);
+  stroke: var(--srs-line);
+  stroke-width: 2;
+}
+
+.proxy {
+  fill: var(--proxy);
+  stroke: var(--group);
+  stroke-width: 2;
+}
+
+.flow {
+  stroke: var(--arrow);
+  stroke-width: 2.5;
+  fill: none;
+}
+
+.head {
+  fill: var(--arrow);
+}

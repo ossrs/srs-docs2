@@ -214,18 +214,99 @@
     "message": "Easy to Use"
   },
   "homepage.easyToUse": {
-    "message": "Based on coroutine technology without async callback problem, SRS is also cloud native(docker image, k8s deploy, telemetry, etc)."
+    "message": "Built on coroutines, so there is no async callback hell. SRS is also cloud native, with a Docker image, Kubernetes deployment and telemetry."
   },
   "homepage.focusOnName": {
     "message": "Focus on Realtime Streaming"
   },
   "homepage.focusOn": {
-    "message": "SRS focuses on realtime streaming gateway, support streaming protocols, for example, RTMP, HLS, WebRTC, HTTP-FLV and SRT."
+    "message": "SRS focuses on being a real-time streaming gateway, receiving and converting streaming protocols such as RTMP, HLS, WebRTC, HTTP-FLV and SRT."
   },
   "homepage.highEfficiencyName": {
     "message": "High Efficiency"
   },
   "homepage.highEfficiency": {
-    "message": "SRS is a high performance media streaming server, support best conceptual integrity, power your business wth video streaming efficiently."
+    "message": "SRS is a high-performance media server with a conceptually consistent design, so your video streaming business runs efficiently."
+  },
+  "homepage.tagline": {
+    "message": "A simple, high-efficiency, real-time media server"
+  },
+  "homepage.heroDescription": {
+    "message": "Publish over RTMP, SRT or WebRTC, and play anywhere over HLS, HTTP-FLV, WebRTC and more. Open source under the MIT license since 2013."
+  },
+  "homepage.viewOnGitHub": {
+    "message": "View on GitHub"
+  },
+  "homepage.quickStart": {
+    "message": "Quick start"
+  },
+  "homepage.quickStart.run": {
+    "message": "Run SRS"
+  },
+  "homepage.quickStart.publish": {
+    "message": "Publish a stream"
+  },
+  "homepage.quickStart.play": {
+    "message": "Play it in a browser"
+  },
+  "homepage.quickStart.guide": {
+    "message": "Read the Docker guide"
+  },
+  "homepage.arch.title": {
+    "message": "How SRS works"
+  },
+  "homepage.arch.description": {
+    "message": "Encoders, browsers and apps connect to the SRS proxy, which routes each stream to the origin server that serves it."
+  },
+  "homepage.arch.link": {
+    "message": "Learn about the origin cluster"
+  },
+  "homepage.arch.webrtcClients": {
+    "message": "WebRTC clients"
+  },
+  "homepage.arch.liveClients": {
+    "message": "Live streaming clients"
+  },
+  "homepage.arch.encoders": {
+    "message": "FFmpeg, OBS, encoders"
+  },
+  "homepage.arch.players": {
+    "message": "H5, VLC, ffplay players"
+  },
+  "homepage.arch.proxy": {
+    "message": "SRS proxy"
+  },
+  "homepage.arch.proxyDescription": {
+    "message": "Routes each stream to the origin that serves it; many proxies share routes over Redis"
+  },
+  "homepage.arch.origins": {
+    "message": "SRS origin servers"
+  },
+  "homepage.arch.origin": {
+    "message": "Origin"
+  },
+  "homepage.arch.forward": {
+    "message": "Forwards each stream"
+  },
+  "homepage.arch.heartbeat": {
+    "message": "Register by heartbeat"
+  },
+  "homepage.arch.storage": {
+    "message": "Cloud storage, HLS and DASH"
+  },
+  "homepage.arch.vod": {
+    "message": "VoD system, DVR to FLV and MP4"
+  },
+  "homepage.why.title": {
+    "message": "Why SRS"
+  },
+  "homepage.community.title": {
+    "message": "Open source, built by its community"
+  },
+  "homepage.community.description": {
+    "message": "SRS is developed in the open under the MIT license. Ask questions, report issues, and send pull requests."
+  },
+  "homepage.community.contribute": {
+    "message": "Contribute"
   }
 }
