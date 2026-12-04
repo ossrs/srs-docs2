@@ -275,6 +275,42 @@ proxy server通过环境变量配置。代理后端服务器支持的环境变�
 * `PROXY_EDGE`: 是否开启边缘模式。默认：`off`
 * `PROXY_EDGE_PROTOCOL`、`PROXY_EDGE_FOLLOW_CLIENT`、`PROXY_EDGE_VHOST` 和 `PROXY_EDGE_GOP_CACHE`：参考[Edge](./edge.md#config)。
 
+proxy server的HTTP回调，参考[HTTP Hooks](#http-hooks)：
+
+* `PROXY_HOOKS_ON_PUBLISH`、`PROXY_HOOKS_ON_UNPUBLISH`、`PROXY_HOOKS_ON_PLAY` 和 `PROXY_HOOKS_ON_STOP`：每个回调的URL，多个URL用空格分隔。默认为空，不回调。
+* `PROXY_HLS_SESSION_TTL`：HLS观众最后一次请求后保持多久，之后调用`on_stop`，参考[HLS](#hls)。默认：`120s`
+
+## HTTP Hooks
+
+proxy server可以用自己的HTTP回调检查客户端，和SRS的`http_hooks`一样：
+
+```bash
+env PROXY_HOOKS_ON_PUBLISH=http://127.0.0.1:8085/api/v1/streams \
+    PROXY_HOOKS_ON_UNPUBLISH=http://127.0.0.1:8085/api/v1/streams \
+    PROXY_HOOKS_ON_PLAY=http://127.0.0.1:8085/api/v1/sessions \
+    PROXY_HOOKS_ON_STOP=http://127.0.0.1:8085/api/v1/sessions \
+    ./bin/srs-proxy
+```
+
+* **所有协议**：RTMP、HTTP-FLV、HTTP-TS、HLS、WebRTC（WHIP和WHEP）以及SRT。
+* **`on_publish`和`on_play`**：客户端到达源服务器之前，proxy server依次请求每个URL。任何一个URL拒绝，客户端就被拒绝：RTMP断开连接，HTTP、HLS、WHIP和WHEP返回`403 Forbidden`，SRT在握手中被拒绝。
+* **`on_unpublish`和`on_stop`**：允许的客户端结束后，proxy server请求每个URL，失败只打日志。WebRTC会话在DELETE时，或`PROXY_RTC_SESSION_TTL`内没有包时结束；SRT连接在shutdown时，或30秒没有包时结束；HLS观众在`PROXY_HLS_SESSION_TTL`内没有请求时结束。
+* **HLS**：`on_play`在观众会话的第一个播放列表请求时调用，参考[HLS](#hls)。
+* **请求和响应**：和SRS一样，请求包括`action`、`client_id`、`type`（例如`fmle-publish`、`rtmp-play`、`flv-play`、`hls-play`、`rtc-publish`或`srt-play`）、`ip`、`vhost`、`app`、`stream`、`tcUrl`、`param`和`stream_url`。HTTP 200并返回`0`，或返回`"code": 0`的JSON对象，表示允许；其他响应，或5秒内没有响应，表示拒绝。
+
+proxy server的回调和源服务器的`http_hooks`相互独立：可以只配置其中一个，也可以都配置，对客户端检查两次。
+
+## HLS
+
+proxy server为每个HLS观众创建单独的会话，和SRS的`hls_ctx on`一样：
+
+* **开始**：没有会话的播放列表请求会创建会话：proxy server调用`on_play`，然后把播放器重定向到带会话`spbhid`的同一个播放列表，例如`livestream.m3u8?spbhid=xxx`。播放器会跟随重定向。
+* **切片**：proxy server在播放列表的每个切片URL上加上`spbhid`，这样观众的切片请求能找到它的会话。`spbhid`未知的切片请求返回`404 Not Found`。
+* **结束**：会话在`PROXY_HLS_SESSION_TTL`内没有请求时结束，proxy server调用`on_stop`。
+* **只有一种模式**：不管有没有配置回调，proxy server都这样服务HLS。它没有SRS的`hls_ctx off`和`hls_ts_ctx off`那样使用普通URL的模式，所以每个切片URL对每个观众都不同，proxy server前面的HLS缓存（例如NGINX）总是不命中。
+* **没有缓存**：proxy server不缓存播放列表和切片，每个请求都转发到源服务器。
+* **只在一个proxy上**：会话只在创建它的proxy server上，所以即使使用Redis，播放器的请求也必须到达同一个proxy server。
+
 ## Authentication
 
 通过以下环境变量配置proxy server的注册API鉴权：
