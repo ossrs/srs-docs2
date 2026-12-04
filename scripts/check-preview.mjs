@@ -61,9 +61,9 @@ await expectPage('/lts/en-us/', [
   'A simple, high-efficiency, real-time media server',
   'How SRS works',
   'SRS proxy',
-  'ossrs/srs:6',
+  'ossrs/srs:7',
   '/lts/en-us/docs/v7/doc/getting-started-ai',
-  '/lts/en-us/docs/v6/doc/getting-started',
+  '/lts/en-us/docs/v7/doc/getting-started',
   '/lts/en-us/docs/v7/doc/origin-cluster',
 ]);
 await expectPage('/lts/zh-cn/', [
@@ -74,7 +74,7 @@ await expectPage('/lts/zh-cn/', [
   '高效',
   'SRS如何工作',
   'SRS代理',
-  'ossrs/srs:6',
+  'ossrs/srs:7',
   '/lts/zh-cn/docs/v7/doc/getting-started-ai',
   '/lts/zh-cn/docs/v7/doc/origin-cluster',
 ]);

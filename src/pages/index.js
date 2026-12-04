@@ -28,7 +28,7 @@ function QuickStart() {
           {'\n'}
           <span className={styles.prompt}>$ </span>
           {'docker run --rm -it -p 1935:1935 -p 1985:1985 -p 8080:8080 \\\n'}
-          {'    -p 8000:8000/udp -p 10080:10080/udp ossrs/srs:6\n\n'}
+          {'    -p 8000:8000/udp -p 10080:10080/udp ossrs/srs:7\n\n'}
           <span className={styles.comment}>
             # {translate({id: 'homepage.quickStart.publish', message: 'Publish a stream'})}
           </span>
@@ -78,7 +78,7 @@ function HomepageHeader() {
         </div>
         <div className={styles.heroCode}>
           <QuickStart />
-          <Link className={styles.moreLink} to="/docs/v6/doc/getting-started">
+          <Link className={styles.moreLink} to="/docs/v7/doc/getting-started">
             <Translate id="homepage.quickStart.guide">Read the Docker guide</Translate> →
           </Link>
         </div>
