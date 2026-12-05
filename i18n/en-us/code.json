@@ -253,19 +253,79 @@
     "message": "Read the Docker guide"
   },
   "homepage.arch.title": {
-    "message": "How SRS works"
+    "message": "Typical architectures"
   },
   "homepage.arch.description": {
-    "message": "Encoders, browsers and apps connect to the SRS proxy, which routes each stream to the origin server that serves it."
+    "message": "Start with a single SRS server. Add an origin cluster to carry more streams, or an edge cluster to serve more viewers."
   },
   "homepage.arch.link": {
     "message": "Learn about the origin cluster"
   },
-  "homepage.arch.webrtcClients": {
-    "message": "WebRTC clients"
+  "homepage.arch.single": {
+    "message": "Single server"
   },
-  "homepage.arch.liveClients": {
-    "message": "Live streaming clients"
+  "homepage.arch.originCluster": {
+    "message": "Origin cluster"
+  },
+  "homepage.arch.edgeCluster": {
+    "message": "Edge cluster"
+  },
+  "homepage.arch.single.text": {
+    "message": "One SRS server takes streams over RTMP, SRT or WebRTC and serves them over HLS, HTTP-FLV, WebRTC and more. It is the simplest setup, and it needs no proxy."
+  },
+  "homepage.arch.single.link": {
+    "message": "Run a single server"
+  },
+  "homepage.arch.originCluster.text": {
+    "message": "When one server cannot carry all your streams, run several SRS Proxy servers in front of several origin servers. A proxy routes each stream to the origin that serves it, the proxies share their routes in Redis, and the origins register by heartbeat."
+  },
+  "homepage.arch.edgeCluster.text": {
+    "message": "When many viewers watch the same streams, run the SRS Proxy as edges near them, in one or more levels. Each edge pulls a stream once from the level above and serves all its viewers. Edges serve RTMP and HTTP-FLV for now."
+  },
+  "homepage.arch.edgeLink": {
+    "message": "Learn about the edge cluster"
+  },
+  "homepage.arch.publish": {
+    "message": "Publish"
+  },
+  "homepage.arch.play": {
+    "message": "Play"
+  },
+  "homepage.arch.apps": {
+    "message": "Browsers, iOS, Android"
+  },
+  "homepage.arch.serverDescription": {
+    "message": "Every protocol"
+  },
+  "homepage.arch.dvr": {
+    "message": "DVR, HLS and DASH files"
+  },
+  "homepage.arch.clients": {
+    "message": "Clients"
+  },
+  "homepage.arch.proxies": {
+    "message": "SRS Proxy servers"
+  },
+  "homepage.arch.redis": {
+    "message": "Redis, shared by proxies"
+  },
+  "homepage.arch.allProtocols": {
+    "message": "All protocols"
+  },
+  "homepage.arch.originServer": {
+    "message": "SRS Origin"
+  },
+  "homepage.arch.edgeLevel1": {
+    "message": "Edge, level 1"
+  },
+  "homepage.arch.edgeLevel2": {
+    "message": "Edge, level 2"
+  },
+  "homepage.arch.viewers": {
+    "message": "Viewers"
+  },
+  "homepage.arch.pull": {
+    "message": "Each edge pulls a stream once from the level above"
   },
   "homepage.arch.encoders": {
     "message": "FFmpeg, OBS, encoders"
@@ -274,28 +334,16 @@
     "message": "H5, VLC, ffplay players"
   },
   "homepage.arch.proxy": {
-    "message": "SRS proxy"
-  },
-  "homepage.arch.proxyDescription": {
-    "message": "Routes each stream to the origin that serves it; many proxies share routes over Redis"
+    "message": "SRS Proxy"
   },
   "homepage.arch.origins": {
-    "message": "SRS origin servers"
-  },
-  "homepage.arch.origin": {
-    "message": "Origin"
+    "message": "SRS Origin servers"
   },
   "homepage.arch.forward": {
     "message": "Forwards each stream"
   },
   "homepage.arch.heartbeat": {
     "message": "Register by heartbeat"
-  },
-  "homepage.arch.storage": {
-    "message": "Cloud storage, HLS and DASH"
-  },
-  "homepage.arch.vod": {
-    "message": "VoD system, DVR to FLV and MP4"
   },
   "homepage.why.title": {
     "message": "Why SRS"

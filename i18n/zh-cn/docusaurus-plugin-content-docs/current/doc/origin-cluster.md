@@ -5,7 +5,7 @@ hide_title: false
 hide_table_of_contents: false
 ---
 
-# OriginCluster
+# Origin Cluster
 
 SRS源站集群是一组源站服务器，用于大量流的场景。
 

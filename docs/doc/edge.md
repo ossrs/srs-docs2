@@ -5,7 +5,7 @@ hide_title: false
 hide_table_of_contents: false
 ---
 
-# Edge Server
+# Edge Cluster
 
 An edge serves many viewers of a few streams. It pulls each stream once from an origin and sends it to every viewer of that stream on the edge.
 

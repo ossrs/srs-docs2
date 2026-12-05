@@ -179,21 +179,6 @@ html[data-theme='dark'] .hero {
   font-size: 1.1rem;
 }
 
-.diagramFrame {
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 2rem;
-  border: 1px solid var(--ifm-color-emphasis-200);
-  border-radius: 16px;
-  background: var(--ifm-background-color);
-}
-
-.sectionLink {
-  margin: 1.5rem 0 0;
-  text-align: center;
-  font-weight: 500;
-}
-
 @media screen and (max-width: 996px) {
   .hero {
     padding: 3rem 1.25rem;
@@ -210,9 +195,5 @@ html[data-theme='dark'] .hero {
 
   .section {
     padding: 3rem 1.25rem;
-  }
-
-  .diagramFrame {
-    padding: 1rem;
   }
 }

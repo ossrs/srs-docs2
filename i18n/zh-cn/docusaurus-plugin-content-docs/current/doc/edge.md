@@ -5,7 +5,7 @@ hide_title: false
 hide_table_of_contents: false
 ---
 
-# Edge Server
+# Edge Cluster
 
 边缘（Edge）服务器解决少数几路流有大量观众的场景。它为每路流只从源站拉一次，再把流发给这个边缘上的所有观众。
 

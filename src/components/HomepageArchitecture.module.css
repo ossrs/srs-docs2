@@ -1,6 +1,34 @@
-.scroller {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+.tabs {
+  justify-content: center;
+  margin-bottom: 1.5rem;
+}
+
+.frame {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 2rem;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 16px;
+  background: var(--ifm-background-color);
+}
+
+.caption {
+  max-width: 44rem;
+  margin: 1.5rem auto 0;
+  color: var(--ifm-color-emphasis-700);
+  text-align: center;
+}
+
+.link {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-weight: 500;
+}
+
+@media screen and (max-width: 996px) {
+  .frame {
+    padding: 1rem;
+  }
 }
 
 .diagram {
@@ -12,7 +40,6 @@
   --arrow: #8c959f;
   --srs: #fff1e5;
   --srs-line: #bc4c00;
-  --proxy: #ddf4ff;
   display: block;
   width: 100%;
   max-width: 900px;
@@ -30,7 +57,6 @@
   --arrow: #6e7681;
   --srs: #3d1d00;
   --srs-line: #f0883e;
-  --proxy: #0c2d6b;
 }
 
 .diagram text {
@@ -77,15 +103,11 @@
   stroke-width: 2;
 }
 
-.srs {
+/* Every SRS component, the server, origins and proxies, has the same color. */
+.srs,
+.proxy {
   fill: var(--srs);
   stroke: var(--srs-line);
-  stroke-width: 2;
-}
-
-.proxy {
-  fill: var(--proxy);
-  stroke: var(--group);
   stroke-width: 2;
 }
 
@@ -97,4 +119,15 @@
 
 .head {
   fill: var(--arrow);
+}
+
+.dashed {
+  stroke-dasharray: 6 5;
+}
+
+/* The proxy group's link to Redis. */
+.redisLink {
+  stroke: var(--group);
+  stroke-width: 2;
+  fill: none;
 }

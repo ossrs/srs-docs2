@@ -108,21 +108,14 @@ export default function Home() {
       <main>
         <Section
           alt
-          title={translate({id: 'homepage.arch.title', message: 'How SRS works'})}
+          title={translate({id: 'homepage.arch.title', message: 'Typical architectures'})}
           description={translate({
             id: 'homepage.arch.description',
             message:
-              'Encoders, browsers and apps connect to the SRS proxy, which routes each stream to the origin server that serves it.',
+              'Start with a single SRS server. Add an origin cluster to carry more streams, or an edge cluster to serve more viewers.',
           })}
         >
-          <div className={styles.diagramFrame}>
-            <HomepageArchitecture />
-          </div>
-          <p className={styles.sectionLink}>
-            <Link to="/docs/v7/doc/origin-cluster">
-              <Translate id="homepage.arch.link">Learn about the origin cluster</Translate> →
-            </Link>
-          </p>
+          <HomepageArchitecture />
         </Section>
         <Section title={translate({id: 'homepage.why.title', message: 'Why SRS'})}>
           <HomepageFeatures />

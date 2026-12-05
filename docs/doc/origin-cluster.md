@@ -5,7 +5,7 @@ hide_title: false
 hide_table_of_contents: false
 ---
 
-# OriginCluster
+# Origin Cluster
 
 The SRS origin cluster is a group of origin servers intended for handling a large number of streams.
 

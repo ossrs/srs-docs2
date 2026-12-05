@@ -59,12 +59,15 @@ await expectPage('/lts/en-us/', [
   'Focus on Realtime Streaming',
   'High Efficiency',
   'A simple, high-efficiency, real-time media server',
-  'How SRS works',
-  'SRS proxy',
+  'Typical architectures',
+  'Single server',
+  'SRS Proxy',
+  'Edge cluster',
   'ossrs/srs:7',
   '/lts/en-us/docs/v7/doc/getting-started-ai',
   '/lts/en-us/docs/v7/doc/getting-started',
   '/lts/en-us/docs/v7/doc/origin-cluster',
+  '/lts/en-us/docs/v8/doc/edge',
 ]);
 await expectPage('/lts/zh-cn/', [
   'SRS (Simple Realtime Server) | SRS',
@@ -72,11 +75,14 @@ await expectPage('/lts/zh-cn/', [
   '简单',
   '实时',
   '高效',
-  'SRS如何工作',
+  '典型架构',
+  '单台服务器',
   'SRS代理',
+  '边缘集群',
   'ossrs/srs:7',
   '/lts/zh-cn/docs/v7/doc/getting-started-ai',
   '/lts/zh-cn/docs/v7/doc/origin-cluster',
+  '/lts/zh-cn/docs/v8/doc/edge',
 ]);
 
 // SRS 6.0 and 7.0 are both stable: neither shows the unreleased or unmaintained banner.
