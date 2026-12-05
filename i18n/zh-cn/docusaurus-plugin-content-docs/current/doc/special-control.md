@@ -73,17 +73,9 @@ vhost __defaultVhost__ {
 
 ## Debug SRS Upnode
 
-```
-vhost __defaultVhost__ {
-    # when upnode(forward to, edge push to, edge pull from) is srs,
-    # it's strongly recommend to open the debug_srs_upnode,
-    # when connect to upnode, it will take the debug info, 
-    # for example, the id, source id, pid.
-    # please see https://ossrs.net/lts/zh-cn/docs/v4/doc/log
-    # default: on
-    debug_srs_upnode    on;
-}
-```
+`debug_srs_upnode`随C++边缘一起删除了，配置了它SRS会拒绝启动。SRS转发(forward)流到上行节点时，
+总是带上调试信息，例如id、source id和pid，参考[Log](./log.md)。SRS 8的边缘是Go proxy，
+不会给源站发送SRS的调试信息，参考[Edge](./edge.md#dropped-from-the-c-edge)。
 
 ## UTC Time
 

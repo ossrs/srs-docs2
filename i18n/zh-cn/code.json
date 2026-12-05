@@ -263,5 +263,134 @@
   "theme.SearchBar.label": {
     "message": "Search",
     "description": "The ARIA label and placeholder for search button"
+  },
+  "homepage.tagline": {
+    "message": "简单高效的实时视频服务器"
+  },
+  "homepage.heroDescription": {
+    "message": "通过RTMP、SRT或WebRTC推流，再用HLS、HTTP-FLV、WebRTC等协议在任何地方播放。自2013年起以MIT协议开源。"
+  },
+  "homepage.viewOnGitHub": {
+    "message": "在GitHub上查看"
+  },
+  "homepage.quickStart": {
+    "message": "快速体验"
+  },
+  "homepage.quickStart.run": {
+    "message": "运行SRS"
+  },
+  "homepage.quickStart.publish": {
+    "message": "推流"
+  },
+  "homepage.quickStart.play": {
+    "message": "在浏览器中播放"
+  },
+  "homepage.quickStart.guide": {
+    "message": "阅读Docker指南"
+  },
+  "homepage.arch.title": {
+    "message": "典型架构"
+  },
+  "homepage.arch.description": {
+    "message": "从单台SRS服务器开始。需要承载更多的流，使用源站集群；需要服务更多的观众，使用边缘集群。"
+  },
+  "homepage.arch.link": {
+    "message": "了解源站集群"
+  },
+  "homepage.arch.single": {
+    "message": "单台服务器"
+  },
+  "homepage.arch.originCluster": {
+    "message": "源站集群"
+  },
+  "homepage.arch.edgeCluster": {
+    "message": "边缘集群"
+  },
+  "homepage.arch.single.text": {
+    "message": "一台SRS服务器通过RTMP、SRT或WebRTC接收流，通过HLS、HTTP-FLV、WebRTC等协议分发。这是最简单的部署方式，不需要代理。"
+  },
+  "homepage.arch.single.link": {
+    "message": "运行单台服务器"
+  },
+  "homepage.arch.originCluster.text": {
+    "message": "当一台服务器承载不了所有的流时，在多台源站前部署多台SRS代理。代理将每路流路由到服务它的源站，代理之间通过Redis共享路由，源站通过心跳注册。"
+  },
+  "homepage.arch.edgeCluster.text": {
+    "message": "当大量观众观看相同的流时，在靠近观众的地方部署SRS代理作为边缘，可以部署一级或多级。每个边缘从上一级只拉取一次流，然后服务它的所有观众。边缘目前支持RTMP和HTTP-FLV。"
+  },
+  "homepage.arch.edgeLink": {
+    "message": "了解边缘集群"
+  },
+  "homepage.arch.publish": {
+    "message": "推流"
+  },
+  "homepage.arch.play": {
+    "message": "播放"
+  },
+  "homepage.arch.apps": {
+    "message": "浏览器、iOS、Android"
+  },
+  "homepage.arch.serverDescription": {
+    "message": "支持所有协议"
+  },
+  "homepage.arch.dvr": {
+    "message": "DVR、HLS和DASH文件"
+  },
+  "homepage.arch.clients": {
+    "message": "客户端"
+  },
+  "homepage.arch.proxies": {
+    "message": "SRS代理服务器"
+  },
+  "homepage.arch.redis": {
+    "message": "Redis，代理共享"
+  },
+  "homepage.arch.allProtocols": {
+    "message": "所有协议"
+  },
+  "homepage.arch.originServer": {
+    "message": "SRS源站"
+  },
+  "homepage.arch.edgeLevel1": {
+    "message": "一级边缘"
+  },
+  "homepage.arch.edgeLevel2": {
+    "message": "二级边缘"
+  },
+  "homepage.arch.viewers": {
+    "message": "观众"
+  },
+  "homepage.arch.pull": {
+    "message": "每个边缘从上一级只拉取一次流"
+  },
+  "homepage.arch.encoders": {
+    "message": "FFmpeg、OBS、编码器"
+  },
+  "homepage.arch.players": {
+    "message": "H5、VLC、ffplay播放器"
+  },
+  "homepage.arch.proxy": {
+    "message": "SRS代理"
+  },
+  "homepage.arch.origins": {
+    "message": "SRS源站"
+  },
+  "homepage.arch.forward": {
+    "message": "转发每路流"
+  },
+  "homepage.arch.heartbeat": {
+    "message": "通过心跳注册"
+  },
+  "homepage.why.title": {
+    "message": "为什么选择SRS"
+  },
+  "homepage.community.title": {
+    "message": "开源，由社区共建"
+  },
+  "homepage.community.description": {
+    "message": "SRS以MIT协议公开开发。欢迎提问、报告问题和提交PR。"
+  },
+  "homepage.community.contribute": {
+    "message": "参与贡献"
   }
 }

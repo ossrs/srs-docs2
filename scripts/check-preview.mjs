@@ -58,7 +58,16 @@ await expectPage('/lts/en-us/', [
   'Easy to Use',
   'Focus on Realtime Streaming',
   'High Efficiency',
+  'A simple, high-efficiency, real-time media server',
+  'Typical architectures',
+  'Single server',
+  'SRS Proxy',
+  'Edge cluster',
+  'ossrs/srs:7',
   '/lts/en-us/docs/v7/doc/getting-started-ai',
+  '/lts/en-us/docs/v7/doc/getting-started',
+  '/lts/en-us/docs/v7/doc/origin-cluster',
+  '/lts/en-us/docs/v8/doc/edge',
 ]);
 await expectPage('/lts/zh-cn/', [
   'SRS (Simple Realtime Server) | SRS',
@@ -66,7 +75,24 @@ await expectPage('/lts/zh-cn/', [
   '简单',
   '实时',
   '高效',
+  '典型架构',
+  '单台服务器',
+  'SRS代理',
+  '边缘集群',
+  'ossrs/srs:7',
+  '/lts/zh-cn/docs/v7/doc/getting-started-ai',
+  '/lts/zh-cn/docs/v7/doc/origin-cluster',
+  '/lts/zh-cn/docs/v8/doc/edge',
 ]);
+
+// SRS 6.0 and 7.0 are both stable: neither shows the unreleased or unmaintained banner.
+for (const locale of ['en-us', 'zh-cn']) {
+  for (const version of ['v6', 'v7']) {
+    const path = `/lts/${locale}/docs/${version}/doc/introduction`;
+    const body = await expectPage(path);
+    assert(!body.includes('theme-doc-version-banner'), `${path} shows a version banner`);
+  }
+}
 
 for (const locale of ['en-us', 'zh-cn']) {
   for (const version of ['v4', 'v5', 'v6', 'v7', 'v8']) {

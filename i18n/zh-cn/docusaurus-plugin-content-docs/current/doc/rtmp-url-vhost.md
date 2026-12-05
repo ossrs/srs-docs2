@@ -149,13 +149,15 @@ defaultVhost和其他vhost的规则一样，只是用来匹配那些没有匹配
 RTMP URL: rtmp://demo.srs.com/live/livestream
 边缘节点数目：50台
 边缘节点IP：192.168.1.100 至 192.168.1.150
-边缘节点SRS配置：
+边缘节点配置，开启边缘的Go proxy：
+    env PROXY_EDGE=on PROXY_RTMP_SERVER=1935 ./bin/srs-proxy
+源站SRS配置：
     listen              1935;
     vhost demo.srs.com {
-        mode remote;
-        origin: xxxxxxx;
     }
 ```
+
+> Note: SRS 8的边缘是Go proxy，参考[Edge](./edge.md)。边缘回源时使用客户端的vhost，所以vhost配置在源站。
 
 各种访问方式见下表：
 
