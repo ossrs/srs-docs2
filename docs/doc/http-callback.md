@@ -464,6 +464,10 @@ cd srs/trunk/research/api-server && go run server.go 8085
 
 And you will finger out what's the `right` response.
 
+> Note: SRS waits 5 seconds for the callback server, to connect and then for each read of the response.
+> A callback that times out fails, so `on_publish` and `on_play` refuse the client. The same timeout
+> applies to `forward.backend` and the heartbeat. Before SRS 8, the timeout was 30 seconds.
+
 ## Snapshot
 
 The HttpCallback can used to snapshot, please read [snapshot](./snapshot.md#httpcallback)

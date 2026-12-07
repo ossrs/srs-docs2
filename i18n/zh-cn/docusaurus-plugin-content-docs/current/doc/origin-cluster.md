@@ -273,7 +273,7 @@ proxy server通过环境变量配置。代理后端服务器支持的环境变�
 边缘模式为每路流只回源拉一次，再分发给它所有的RTMP和HTTP-FLV观众，它有自己的环境变量：
 
 * `PROXY_EDGE`: 是否开启边缘模式。默认：`off`
-* `PROXY_EDGE_PROTOCOL`、`PROXY_EDGE_FOLLOW_CLIENT`、`PROXY_EDGE_VHOST` 和 `PROXY_EDGE_GOP_CACHE`：参考[Edge](./edge.md#config)。
+* `PROXY_EDGE_PROTOCOL`、`PROXY_EDGE_FOLLOW_CLIENT`、`PROXY_EDGE_VHOST`、`PROXY_EDGE_GOP_CACHE` 和 `PROXY_EDGE_LINGER`：参考[Edge](./edge.md#config)。
 
 proxy server的HTTP回调，参考[HTTP Hooks](#http-hooks)：
 
@@ -401,6 +401,16 @@ Browsers --+---HTTP-API--> K8s(Service) --Proxy--> SRS(pod A)
 ```
 
 > Note: 使用此架构，您可以构建一个非常大的媒体系统，支持大量流和观众。这些proxy server共用Redis负载均衡器，所以对同一路流会选中同一个源站。
+
+proxy按流的vhost、app和流名称选择源站，vhost的取法和SRS一样：
+
+* **RTMP** — tcUrl或流名称的查询参数中的`vhost`或`domain`，没有时用tcUrl的主机名。
+* **HTTP** — 比如HTTP-FLV、HLS、WHIP和WHEP：查询参数中的`vhost`或`domain`，没有时用Host头，去掉端口。
+* **默认vhost** — IP地址，或者不带点的主机名比如`localhost`，是`__defaultVhost__`。
+
+所以推流和播放必须使用同一个vhost。播放`http://example.com/live/livestream.flv`的是vhost为`example.com`的流，
+而推流到`rtmp://192.168.1.10/live/livestream`的是`__defaultVhost__`的流：proxy可能为它们选中不同的源站，
+播放器就拿不到流。
 
 ## Protocols
 

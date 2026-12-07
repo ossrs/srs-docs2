@@ -292,7 +292,7 @@ environment variables:
 The edge mode, which pulls each stream once for all its RTMP and HTTP-FLV viewers, has its own env:
 
 * `PROXY_EDGE`: Whether to turn on the edge mode. Default: `off`
-* `PROXY_EDGE_PROTOCOL`, `PROXY_EDGE_FOLLOW_CLIENT`, `PROXY_EDGE_VHOST` and `PROXY_EDGE_GOP_CACHE`: see [Edge](./edge.md#config).
+* `PROXY_EDGE_PROTOCOL`, `PROXY_EDGE_FOLLOW_CLIENT`, `PROXY_EDGE_VHOST`, `PROXY_EDGE_GOP_CACHE` and `PROXY_EDGE_LINGER`: see [Edge](./edge.md#config).
 
 The HTTP hooks of the proxy, see [HTTP Hooks](#http-hooks):
 
@@ -430,6 +430,17 @@ from its origin and sends it to all its RTMP and HTTP-FLV viewers. See [Edge](./
 > Note: With this architecture, you can build a very large media system that supports a large number of
 > streams and viewers. The proxy servers share the Redis load balancer, so they pick the same origin for
 > a stream.
+
+The proxy picks the origin of a stream by its vhost, app and stream name, and takes the vhost as SRS does:
+
+* **RTMP** — a `vhost` or `domain` parameter in the query of the tcUrl or the stream name, else the host of the tcUrl.
+* **HTTP** — such as HTTP-FLV, HLS, WHIP and WHEP: the `vhost` or `domain` parameter of the query, else the Host header without its port.
+* **Default vhost** — an IP address, or a host name without a dot such as `localhost`, is `__defaultVhost__`.
+
+So a publisher and its players must name the same vhost. A player of `http://example.com/live/livestream.flv`
+plays the stream of the vhost `example.com`, while a publisher to `rtmp://192.168.1.10/live/livestream`
+publishes on `__defaultVhost__`: the proxy may pick a different origin for each, and the player gets no
+stream.
 
 ## Protocols
 
