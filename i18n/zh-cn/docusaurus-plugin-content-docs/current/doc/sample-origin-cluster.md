@@ -7,151 +7,92 @@ hide_table_of_contents: false
 
 # RTMP源站集群部署实例
 
-RTMP源站集群部署的步骤，我们给出了一个例子，部署了两个源站做集群，还部署了一个边缘。
-实际使用中，可以部署多个源站和多个边缘，形成源站集群。
+源站集群把大量推流分散到多个源站上，边缘为每路流服务大量观众。Go proxy两者都能做：它的负载均衡器为每路流选一个源站，开启`PROXY_EDGE=on`后，它为每路流只拉一次，再分发给所有观众。
+
+本例在一台机器上运行两个源站和一个proxy。源站集群请参考[源站集群](./origin-cluster.md)；边缘请参考[Edge](./edge.md)。
 
 **假设服务器的IP是：192.168.1.170**
 
-## 第一步，获取SRS
+## 第一步，编译proxy
 
-详细参考[GIT获取代码](./git.md)
-
-```bash
-git clone https://github.com/ossrs/srs
-cd srs/trunk
-```
-
-或者使用git更新已有代码：
+用Go 1.25以上版本编译proxy，得到`bin/srs-proxy`：
 
 ```bash
-git pull
+git clone https://github.com/ossrs/srs.git
+cd srs && make bin/srs-proxy
 ```
 
-## 第二步，编译SRS
+## 第二步，启动proxy
 
-详细参考[Build](./install.md)
+启动proxy作为源站集群和边缘，RTMP端口为`1935`：
 
 ```bash
-./configure && make
+env PROXY_EDGE=on PROXY_RTMP_SERVER=1935 PROXY_HTTP_SERVER=8080 \
+    PROXY_SYSTEM_API=12025 PROXY_LOAD_BALANCER_TYPE=memory \
+    ./bin/srs-proxy
 ```
 
-## 第三步，编写SRS源站A配置文件
+> Note: 若要运行多个proxy，请使用Redis负载均衡器，参考[源站集群](./origin-cluster.md#config)。
 
-详细参考[RTMP源站集群](./origin-cluster.md)
+## 第三步，启动源站A
 
-将以下内容保存为文件，譬如`conf/origin.cluster.serverA.conf`，服务器启动时指定该配置文件(srs的conf文件夹有该文件)。
+源站A的RTMP端口为`19350`，它会注册到proxy的`12025`端口：
 
 ```bash
-# conf/origin.cluster.serverA.conf
-listen              19350;
-max_connections     1000;
-daemon              off;
-srs_log_tank        console;
-pid                 ./objs/origin.cluster.serverA.pid;
-http_api {
-    enabled         on;
-    listen          9090;
-}
-vhost __defaultVhost__ {
-    cluster {
-        mode            local;
-        origin_cluster  on;
-        coworkers       127.0.0.1:9091;
-    }
-}
+docker run --rm -it --net=host \
+  --env SRS_RTMP_LISTEN=19350 --env SRS_HTTP_API_ENABLED=on --env SRS_HTTP_API_LISTEN=9090 \
+  --env SRS_HEARTBEAT_ENABLED=on --env SRS_HEARTBEAT_INTERVAL=9 --env SRS_HEARTBEAT_DEVICE_ID=serverA \
+  --env SRS_HEARTBEAT_URL=http://127.0.0.1:12025/api/v1/srs/register --env SRS_HEARTBEAT_PORTS=on \
+  ossrs/srs:8 ./objs/srs -e
 ```
 
-## 第四步，编写SRS源站B配置文件
+## 第四步，启动源站B
 
-详细参考[RTMP源站集群](./origin-cluster.md)
-
-将以下内容保存为文件，譬如`conf/origin.cluster.serverB.conf`，服务器启动时指定该配置文件(srs的conf文件夹有该文件)。
+源站B的RTMP端口为`19351`：
 
 ```bash
-# conf/origin.cluster.serverB.conf
-listen              19351;
-max_connections     1000;
-daemon              off;
-srs_log_tank        console;
-pid                 ./objs/origin.cluster.serverB.pid;
-http_api {
-    enabled         on;
-    listen          9091;
-}
-vhost __defaultVhost__ {
-    cluster {
-        mode            local;
-        origin_cluster  on;
-        coworkers       127.0.0.1:9090;
-    }
-}
+docker run --rm -it --net=host \
+  --env SRS_RTMP_LISTEN=19351 --env SRS_HTTP_API_ENABLED=on --env SRS_HTTP_API_LISTEN=9091 \
+  --env SRS_HEARTBEAT_ENABLED=on --env SRS_HEARTBEAT_INTERVAL=9 --env SRS_HEARTBEAT_DEVICE_ID=serverB \
+  --env SRS_HEARTBEAT_URL=http://127.0.0.1:12025/api/v1/srs/register --env SRS_HEARTBEAT_PORTS=on \
+  ossrs/srs:8 ./objs/srs -e
 ```
 
-## 第五步，编写SRS边缘配置文件，从多个源站拉流，实现热备和负载均衡
+> Note: `--net=host`只在Linux下可用。每个源站在心跳中上报自己的IP，proxy必须能通过这个IP访问源站。
 
-详细参考[RTMP源站集群](./origin-cluster.md)
+## 第五步，推流到proxy
 
-将以下内容保存为文件，譬如`conf/origin.cluster.edge.conf`，服务器启动时指定该配置文件(srs的conf文件夹有该文件)。
+通过proxy推流，proxy把每路流送到它选中的源站：
 
 ```bash
-# conf/origin.cluster.edge.conf
-listen              1935;
-max_connections     1000;
-pid                 objs/edge.pid;
-daemon              off;
-srs_log_tank        console;
-vhost __defaultVhost__ {
-    cluster {
-        mode            remote;
-        origin          127.0.0.1:19351 127.0.0.1:19350;
-    }
-}
+for((;;)); do \
+    ffmpeg -re -i ./trunk/doc/source.flv -c copy \
+    -f flv rtmp://192.168.1.170/live/livestream; \
+    sleep 1; \
+done
 ```
 
-> Remark: 如果播放器支持RTMP302，当然可以直接播放源站的流，任意源站都能播放，如果流不在访问的源站，会返回RTMP302重定向到流所在的源站。
-
-## 第六步，启动SRS
-
-详细参考[RTMP源站集群](./origin-cluster.md)
+或使用OBS推流：
 
 ```bash
-./objs/srs -c conf/origin.cluster.serverA.conf &
-./objs/srs -c conf/origin.cluster.serverB.conf &
-./objs/srs -c conf/origin.cluster.edge.conf &
+Server: rtmp://192.168.1.170/live
+StreamKey: livestream
 ```
 
-## 第七步，启动推流编码器，推流到19350
+再推更多的流，比如`livestream2`和`livestream3`，它们会分散到两个源站上。
 
-详细参考[RTMP源站集群](./origin-cluster.md)
+> Note: 请通过proxy推流，不要直接推到源站。proxy为每路流选源站，但不记录每个源站上有哪些流，所以直接推到源站的流可能找不到。
 
-使用FFMPEG命令推流：
+## 第六步，从proxy播放RTMP流
 
-```bash
-    for((;;)); do \
-        ./objs/ffmpeg/bin/ffmpeg -re -i ./doc/source.flv \
-        -c copy \
-        -f flv rtmp://192.168.1.170:19350/live/livestream; \
-        sleep 1; \
-    done
-```
+RTMP流地址为：`rtmp://192.168.1.170/live/livestream`，可以使用VLC或ffplay观看。
 
-或使用FMLE推流：
+不管有多少观众，proxy对每路流只从它的源站拉一次。一个源站挂了时，编码器重新推流后，流会切换到另一个源站，观众保持连接，参考[Failover](./edge.md#failover)。
 
-```bash
-FMS URL: rtmp://192.168.1.170:19350/live
-Stream: livestream
-```
+> Remark: 请将IP地址`192.168.1.170`换成你的服务器IP地址。
 
-## 第八步，观看RTMP流，不管流推到哪个源站，播放边缘的流都能从正确的源站回源取流
+## 旧版源站集群
 
-详细参考[RTMP源站集群](./origin-cluster.md)
-
-观看集群的RTMP流地址为：`rtmp://192.168.1.170/live/livestream`，可以使用VLC观看。或者使用在线SRS播放器播放：[srs-player](https://ossrs.net/players/srs_player.html)
-
-备注：请将所有实例的IP地址192.168.1.170都换成部署的服务器IP地址。
-
-Winlin 2018.2
+SRS仍然支持旧版源站集群，也就是vhost的`cluster`中的`origin_cluster`和`coworkers`，源站会把播放器重定向到有这路流的coworker。proxy不跟随这个RTMP重定向，所以请像上面这样使用proxy的负载均衡器，而不是coworkers。
 
 ![](https://ossrs.net/gif/v1/sls.gif?site=ossrs.net&path=/lts/doc/zh/v7/sample-origin-cluster)
-
-

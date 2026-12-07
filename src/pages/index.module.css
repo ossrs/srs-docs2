@@ -1,34 +1,199 @@
 /**
- * CSS files with the .module.css suffix will be treated as CSS modules
- * and scoped locally.
+ * Homepage. Neutral backgrounds that follow the light/dark theme; the brand color is kept for
+ * buttons, links and a soft glow behind the hero rather than a saturated full-width band.
  */
 
-.heroBanner {
-  padding: 4rem 0;
-  text-align: center;
+.hero {
   position: relative;
-  overflow: hidden;
+  padding: 5rem 1.5rem 4.5rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+  background:
+    radial-gradient(900px 420px at 85% 0%, rgba(53, 120, 229, 0.14), transparent 70%),
+    radial-gradient(700px 360px at 0% 100%, rgba(240, 136, 62, 0.08), transparent 70%),
+    var(--ifm-background-color);
 }
 
-@media screen and (max-width: 966px) {
-  .heroBanner {
-    padding: 2rem;
-  }
+html[data-theme='dark'] .hero {
+  background:
+    radial-gradient(900px 420px at 85% 0%, rgba(88, 166, 255, 0.12), transparent 70%),
+    radial-gradient(700px 360px at 0% 100%, rgba(240, 136, 62, 0.06), transparent 70%),
+    var(--ifm-background-color);
 }
 
-.buttons {
-  display: flex;
+.heroInner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 3rem;
   align-items: center;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.eyebrow {
+  margin-bottom: 0.75rem;
+  color: var(--ifm-color-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.heroTitle {
+  margin-bottom: 1.25rem;
+  font-size: 3.1rem;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.heroDescription {
+  max-width: 36rem;
+  margin-bottom: 1.5rem;
+  color: var(--ifm-color-emphasis-700);
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 999px;
+  color: var(--ifm-color-emphasis-800);
+  background: var(--ifm-background-surface-color);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+}
+
+.ctas,
+.communityLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.communityLinks {
   justify-content: center;
 }
 
-/* For image HLD */
-.imageHLD {
-  display: block;
+/* Quick-start terminal: always dark, like a real shell. */
+.terminal {
+  overflow: hidden;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  background: #0d1117;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
 }
 
-@media screen and (max-width: 966px) {
-  .imageHLD {
-    display: none;
+.terminalBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid #30363d;
+  background: #161b22;
+}
+
+.dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #484f58;
+}
+
+.terminalTitle {
+  margin-left: 0.5rem;
+  color: #9198a1;
+  font-size: 0.8rem;
+}
+
+.terminalBody {
+  margin: 0;
+  padding: 1.1rem 1.2rem;
+  border-radius: 0;
+  background: transparent;
+  color: #e6edf3;
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+
+.terminalBody code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  white-space: pre;
+}
+
+.comment {
+  color: #8b949e;
+}
+
+.prompt {
+  color: #7ee787;
+  user-select: none;
+}
+
+.moreLink {
+  display: inline-block;
+  margin-top: 0.9rem;
+  font-weight: 500;
+}
+
+/* Content sections. */
+.section {
+  padding: 4.5rem 1.5rem;
+}
+
+.sectionAlt {
+  background: var(--ifm-color-emphasis-100);
+}
+
+.sectionInner {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.sectionHeading {
+  max-width: 44rem;
+  margin: 0 auto 2.5rem;
+  text-align: center;
+}
+
+.sectionHeading h2 {
+  margin-bottom: 0.75rem;
+  font-size: 2.1rem;
+  letter-spacing: -0.01em;
+}
+
+.sectionHeading p {
+  margin: 0;
+  color: var(--ifm-color-emphasis-700);
+  font-size: 1.1rem;
+}
+
+@media screen and (max-width: 996px) {
+  .hero {
+    padding: 3rem 1.25rem;
+  }
+
+  .heroInner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .heroTitle {
+    font-size: 2.3rem;
+  }
+
+  .section {
+    padding: 3rem 1.25rem;
   }
 }

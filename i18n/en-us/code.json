@@ -214,18 +214,147 @@
     "message": "Easy to Use"
   },
   "homepage.easyToUse": {
-    "message": "Based on coroutine technology without async callback problem, SRS is also cloud native(docker image, k8s deploy, telemetry, etc)."
+    "message": "Built on coroutines, so there is no async callback hell. SRS is also cloud native, with a Docker image, Kubernetes deployment and telemetry."
   },
   "homepage.focusOnName": {
     "message": "Focus on Realtime Streaming"
   },
   "homepage.focusOn": {
-    "message": "SRS focuses on realtime streaming gateway, support streaming protocols, for example, RTMP, HLS, WebRTC, HTTP-FLV and SRT."
+    "message": "SRS focuses on being a real-time streaming gateway, receiving and converting streaming protocols such as RTMP, HLS, WebRTC, HTTP-FLV and SRT."
   },
   "homepage.highEfficiencyName": {
     "message": "High Efficiency"
   },
   "homepage.highEfficiency": {
-    "message": "SRS is a high performance media streaming server, support best conceptual integrity, power your business wth video streaming efficiently."
+    "message": "SRS is a high-performance media server with a conceptually consistent design, so your video streaming business runs efficiently."
+  },
+  "homepage.tagline": {
+    "message": "A simple, high-efficiency, real-time media server"
+  },
+  "homepage.heroDescription": {
+    "message": "Publish over RTMP, SRT or WebRTC, and play anywhere over HLS, HTTP-FLV, WebRTC and more. Open source under the MIT license since 2013."
+  },
+  "homepage.viewOnGitHub": {
+    "message": "View on GitHub"
+  },
+  "homepage.quickStart": {
+    "message": "Quick start"
+  },
+  "homepage.quickStart.run": {
+    "message": "Run SRS"
+  },
+  "homepage.quickStart.publish": {
+    "message": "Publish a stream"
+  },
+  "homepage.quickStart.play": {
+    "message": "Play it in a browser"
+  },
+  "homepage.quickStart.guide": {
+    "message": "Read the Docker guide"
+  },
+  "homepage.arch.title": {
+    "message": "Typical architectures"
+  },
+  "homepage.arch.description": {
+    "message": "Start with a single SRS server. Add an origin cluster to carry more streams, or an edge cluster to serve more viewers."
+  },
+  "homepage.arch.link": {
+    "message": "Learn about the origin cluster"
+  },
+  "homepage.arch.single": {
+    "message": "Single server"
+  },
+  "homepage.arch.originCluster": {
+    "message": "Origin cluster"
+  },
+  "homepage.arch.edgeCluster": {
+    "message": "Edge cluster"
+  },
+  "homepage.arch.single.text": {
+    "message": "One SRS server takes streams over RTMP, SRT or WebRTC and serves them over HLS, HTTP-FLV, WebRTC and more. It is the simplest setup, and it needs no proxy."
+  },
+  "homepage.arch.single.link": {
+    "message": "Run a single server"
+  },
+  "homepage.arch.originCluster.text": {
+    "message": "When one server cannot carry all your streams, run several SRS Proxy servers in front of several origin servers. A proxy routes each stream to the origin that serves it, the proxies share their routes in Redis, and the origins register by heartbeat."
+  },
+  "homepage.arch.edgeCluster.text": {
+    "message": "When many viewers watch the same streams, run the SRS Proxy as edges near them, in one or more levels. Each edge pulls a stream once from the level above and serves all its viewers. Edges serve RTMP and HTTP-FLV for now."
+  },
+  "homepage.arch.edgeLink": {
+    "message": "Learn about the edge cluster"
+  },
+  "homepage.arch.publish": {
+    "message": "Publish"
+  },
+  "homepage.arch.play": {
+    "message": "Play"
+  },
+  "homepage.arch.apps": {
+    "message": "Browsers, iOS, Android"
+  },
+  "homepage.arch.serverDescription": {
+    "message": "Every protocol"
+  },
+  "homepage.arch.dvr": {
+    "message": "DVR, HLS and DASH files"
+  },
+  "homepage.arch.clients": {
+    "message": "Clients"
+  },
+  "homepage.arch.proxies": {
+    "message": "SRS Proxy servers"
+  },
+  "homepage.arch.redis": {
+    "message": "Redis, shared by proxies"
+  },
+  "homepage.arch.allProtocols": {
+    "message": "All protocols"
+  },
+  "homepage.arch.originServer": {
+    "message": "SRS Origin"
+  },
+  "homepage.arch.edgeLevel1": {
+    "message": "Edge, level 1"
+  },
+  "homepage.arch.edgeLevel2": {
+    "message": "Edge, level 2"
+  },
+  "homepage.arch.viewers": {
+    "message": "Viewers"
+  },
+  "homepage.arch.pull": {
+    "message": "Each edge pulls a stream once from the level above"
+  },
+  "homepage.arch.encoders": {
+    "message": "FFmpeg, OBS, encoders"
+  },
+  "homepage.arch.players": {
+    "message": "H5, VLC, ffplay players"
+  },
+  "homepage.arch.proxy": {
+    "message": "SRS Proxy"
+  },
+  "homepage.arch.origins": {
+    "message": "SRS Origin servers"
+  },
+  "homepage.arch.forward": {
+    "message": "Forwards each stream"
+  },
+  "homepage.arch.heartbeat": {
+    "message": "Register by heartbeat"
+  },
+  "homepage.why.title": {
+    "message": "Why SRS"
+  },
+  "homepage.community.title": {
+    "message": "Open source, built by its community"
+  },
+  "homepage.community.description": {
+    "message": "SRS is developed in the open under the MIT license. Ask questions, report issues, and send pull requests."
+  },
+  "homepage.community.contribute": {
+    "message": "Contribute"
   }
 }

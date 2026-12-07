@@ -7,112 +7,77 @@ hide_table_of_contents: false
 
 # RTMP边缘集群部署实例
 
-RTMP边缘集群部署的步骤。
+本例在一台机器上部署RTMP边缘集群：一个SRS源站，以及前面作为边缘的Go proxy。观众从边缘播放，边缘每路流只从源站拉一次。
+
+边缘的工作方式，请参考[Edge](./edge.md)。
 
 **假设服务器的IP是：192.168.1.170**
 
-## 第一步，获取SRS
+## 第一步，编译proxy
 
-详细参考[GIT获取代码](./git.md)
-
-```bash
-git clone https://github.com/ossrs/srs
-cd srs/trunk
-```
-
-或者使用git更新已有代码：
+边缘就是开启了`PROXY_EDGE=on`的Go proxy。用Go 1.25以上版本编译，得到`bin/srs-proxy`：
 
 ```bash
-git pull
+git clone https://github.com/ossrs/srs.git
+cd srs && make bin/srs-proxy
 ```
 
-## 第二步，编译SRS
+## 第二步，启动边缘
 
-详细参考[Build](./install.md)
+以边缘模式启动proxy，RTMP端口为`1935`：
 
 ```bash
-./configure && make
+env PROXY_EDGE=on PROXY_RTMP_SERVER=1935 \
+    PROXY_SYSTEM_API=12025 PROXY_LOAD_BALANCER_TYPE=memory \
+    ./bin/srs-proxy
 ```
 
-## 第三步，编写SRS源站配置文件
+## 第三步，启动源站
 
-详细参考[RTMP分发](./rtmp.md)和[Edge](./edge.md)
-
-将以下内容保存为文件，譬如`conf/origin.conf`，服务器启动时指定该配置文件(srs的conf文件夹有该文件)。
+启动一个SRS源站，RTMP端口为`19350`，它会注册到边缘的`12025`端口：
 
 ```bash
-# conf/origin.conf
-listen              19350;
-max_connections     1000;
-pid                 objs/origin.pid;
-srs_log_file        ./objs/origin.log;
-vhost __defaultVhost__ {
-}
+docker run --rm -it --net=host \
+  --env SRS_RTMP_LISTEN=19350 --env SRS_HTTP_API_ENABLED=on --env SRS_HTTP_API_LISTEN=19850 \
+  --env SRS_HEARTBEAT_ENABLED=on --env SRS_HEARTBEAT_INTERVAL=9 --env SRS_HEARTBEAT_DEVICE_ID=origin \
+  --env SRS_HEARTBEAT_URL=http://127.0.0.1:12025/api/v1/srs/register --env SRS_HEARTBEAT_PORTS=on \
+  ossrs/srs:8 ./objs/srs -e
 ```
 
-## 第四步，编写SRS边缘配置文件
+> Note: `--net=host`只在Linux下可用。源站在心跳中上报自己的IP，边缘必须能通过这个IP访问源站。
 
-详细参考[RTMP分发](./rtmp.md)和[Edge](./edge.md)
+## 第四步，推流
 
-将以下内容保存为文件，譬如`conf/edge.conf`，服务器启动时指定该配置文件(srs的conf文件夹有该文件)。
+使用FFmpeg推流到源站：
 
 ```bash
-# conf/edge.conf
-listen              1935;
-max_connections     1000;
-pid                 objs/edge.pid;
-srs_log_file        ./objs/edge.log;
-vhost __defaultVhost__ {
-    cluster {
-        mode            remote;
-        origin          127.0.0.1:19350;
-    }
-}
+for((;;)); do \
+    ffmpeg -re -i ./trunk/doc/source.flv -c copy \
+    -f flv rtmp://192.168.1.170:19350/live/livestream; \
+    sleep 1; \
+done
 ```
 
-## 第五步，启动SRS
-
-详细参考[RTMP分发](./rtmp.md)和[Edge](./edge.md)
+或使用OBS推流：
 
 ```bash
-./objs/srs -c conf/origin.conf &
-./objs/srs -c conf/edge.conf &
+Server: rtmp://192.168.1.170:19350/live
+StreamKey: livestream
 ```
 
-## 第六步，启动推流编码器
+> Note: 也可以推流到边缘，`rtmp://192.168.1.170/live/livestream`，边缘会把流送到源站。
 
-详细参考[RTMP分发](./rtmp.md)和[Edge](./edge.md)
+## 第五步，观看RTMP流
 
-使用FFMPEG命令推流：
+* 源站RTMP流地址：`rtmp://192.168.1.170:19350/live/livestream`
+* 边缘RTMP流地址：`rtmp://192.168.1.170/live/livestream`
+
+使用ffplay或VLC播放。在边缘打开多个播放器，源站仍然只有一个播放，也就是边缘的拉流：
 
 ```bash
-    for((;;)); do \
-        ./objs/ffmpeg/bin/ffmpeg -re -i ./doc/source.flv \
-        -c copy \
-        -f flv rtmp://192.168.1.170/live/livestream; \
-        sleep 1; \
-    done
+curl -s http://192.168.1.170:19850/api/v1/clients
 ```
-
-或使用FMLE推流：
-
-```bash
-FMS URL: rtmp://192.168.1.170/live
-Stream: livestream
-```
-
-## 第七步，观看RTMP流
-
-详细参考[RTMP分发](./rtmp.md)和[Edge](./edge.md)
-
-源站RTMP流地址为：`rtmp://192.168.1.170:19350/live/livestream`，可以使用VLC观看。
-
-边缘RTMP流地址为：`rtmp://192.168.1.170/live/livestream`，可以使用VLC观看。或者使用在线SRS播放器播放：[srs-player](https://ossrs.net/players/srs_player.html)
 
 备注：请将所有实例的IP地址192.168.1.170都换成部署的服务器IP地址。
 
-Winlin 2014.3
-
 ![](https://ossrs.net/gif/v1/sls.gif?site=ossrs.net&path=/lts/doc/zh/v7/sample-rtmp-cluster)
-
-

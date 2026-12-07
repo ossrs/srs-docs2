@@ -426,6 +426,9 @@ cd srs/trunk/research/api-server && go run server.go 8085
 
 你会明白什么是正确的响应格式。
 
+> Note: SRS等待回调服务器5秒，包括建立连接，以及之后读取响应的每一次读。回调超时就是失败，`on_publish`和`on_play`会拒绝客户端。
+> `forward.backend`和心跳也使用这个超时。SRS 8之前，这个超时是30秒。
+
 ## Snapshot
 
 HttpCallback也可以用来截图，参考[snapshot](./snapshot.md#httpcallback)

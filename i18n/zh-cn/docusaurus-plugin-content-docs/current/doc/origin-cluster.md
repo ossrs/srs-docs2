@@ -5,7 +5,7 @@ hide_title: false
 hide_table_of_contents: false
 ---
 
-# OriginCluster
+# Origin Cluster
 
 SRS源站集群是一组源站服务器，用于大量流的场景。
 
@@ -34,13 +34,13 @@ SRS源站集群是一组源站服务器，用于大量流的场景。
 源站集群还增强了源服务器的可扩展性。例如，使用200个后端SRS源服务器，可以支持100个WebRTC流媒体，每个流媒体有200个观众，
 总共有20,000个连接。如果您在具有大量CPU核心的服务器上部署此集群，它将成为一个非常强大的媒体服务器。
 
-> Note：您还可以部署多个proxy server，或代理到其他媒体服务器，或与边缘集群一起工作，详细信息请参见[Design](#design)。
+> Note：您还可以部署多个proxy server，或代理到其他媒体服务器，详细信息请参见[Design](#design)。若每路流有大量观众，请开启proxy server的边缘模式，参考[Edge](./edge.md)。
 
 proxy server支持几乎所有SRS协议，包括RTMP、HTTP-FLV、HLS、WebRTC和SRT。详情请参见[Protocols](#protocols)。
 
 ## Build
 
-要构建proxy server，您需要安装Go 1.18以上版本。然后，您可以通过以下命令构建proxy server，
+要构建proxy server，您需要安装Go 1.25以上版本。然后，您可以通过以下命令构建proxy server，
 下面的命令会编译出可执行的二进制`bin/srs-proxy`：
 
 ```bash
@@ -247,8 +247,8 @@ proxy server通过环境变量配置。代理后端服务器支持的环境变�
 以下环境变量是关于proxy server本身的：
 
 * `PROXY_SYSTEM_API`: 系统 API 端口，允许源服务器向proxy server注册服务。默认：`12025`
-* `PROXY_STATIC_FILES`: 静态网页服务器的文件目录，如播放器。默认：`../trunk/research`
-* `PROXY_LOAD_BALANCER_TYPE`: 负载均衡类型，`memory` 或 `redis`。默认：`redis`
+* `PROXY_STATIC_FILES`: 静态网页服务器的文件目录，如播放器。默认：`./trunk/research`
+* `PROXY_LOAD_BALANCER_TYPE`: 负载均衡类型，`memory` 或 `redis`。默认：`memory`
 
 对于 Redis 负载均衡器，您需要设置以下环境变量：
 
@@ -262,12 +262,54 @@ proxy server通过环境变量配置。代理后端服务器支持的环境变�
 * `PROXY_DEFAULT_BACKEND_ENABLED`: 是否启用默认后端源服务器。默认：`off`
 * `PROXY_DEFAULT_BACKEND_IP`: 默认后端 IP。默认：`127.0.0.1`
 * `PROXY_DEFAULT_BACKEND_RTMP`: 默认后端 RTMP 端口。默认：`1935`
-* `PROXY_DEFAULT_BACKEND_HTTP`: 默认后端 HTTP 端口。默认：`8080`
+* `PROXY_DEFAULT_BACKEND_HTTP`: 默认后端 HTTP 端口。可选，没有默认值。
+* `PROXY_DEFAULT_BACKEND_HTTPS`: 默认后端 HTTPS 端口，边缘用它拉取HTTPS-FLV。可选，没有默认值。
 * `PROXY_DEFAULT_BACKEND_RTC`: 默认后端 WebRTC 端口，通过 UDP。默认：`8000`
 * `PROXY_DEFAULT_BACKEND_SRT`: 默认后端 SRT 端口。默认：`10080`
 * `PROXY_DEFAULT_BACKEND_API`: 默认后端 API 端口。默认：`1985`
 
 > 注意：默认后端源服务器是为任何 RTMP 服务器（如 nginx-rtmp）设计的，它不需要源服务器向proxy server注册。
+
+边缘模式为每路流只回源拉一次，再分发给它所有的RTMP和HTTP-FLV观众，它有自己的环境变量：
+
+* `PROXY_EDGE`: 是否开启边缘模式。默认：`off`
+* `PROXY_EDGE_PROTOCOL`、`PROXY_EDGE_FOLLOW_CLIENT`、`PROXY_EDGE_VHOST`、`PROXY_EDGE_GOP_CACHE` 和 `PROXY_EDGE_LINGER`：参考[Edge](./edge.md#config)。
+
+proxy server的HTTP回调，参考[HTTP Hooks](#http-hooks)：
+
+* `PROXY_HOOKS_ON_PUBLISH`、`PROXY_HOOKS_ON_UNPUBLISH`、`PROXY_HOOKS_ON_PLAY` 和 `PROXY_HOOKS_ON_STOP`：每个回调的URL，多个URL用空格分隔。默认为空，不回调。
+* `PROXY_HLS_SESSION_TTL`：HLS观众最后一次请求后保持多久，之后调用`on_stop`，参考[HLS](#hls)。默认：`120s`
+
+## HTTP Hooks
+
+proxy server可以用自己的HTTP回调检查客户端，和SRS的`http_hooks`一样：
+
+```bash
+env PROXY_HOOKS_ON_PUBLISH=http://127.0.0.1:8085/api/v1/streams \
+    PROXY_HOOKS_ON_UNPUBLISH=http://127.0.0.1:8085/api/v1/streams \
+    PROXY_HOOKS_ON_PLAY=http://127.0.0.1:8085/api/v1/sessions \
+    PROXY_HOOKS_ON_STOP=http://127.0.0.1:8085/api/v1/sessions \
+    ./bin/srs-proxy
+```
+
+* **所有协议**：RTMP、HTTP-FLV、HTTP-TS、HLS、WebRTC（WHIP和WHEP）以及SRT。
+* **`on_publish`和`on_play`**：客户端到达源服务器之前，proxy server依次请求每个URL。任何一个URL拒绝，客户端就被拒绝：RTMP断开连接，HTTP、HLS、WHIP和WHEP返回`403 Forbidden`，SRT在握手中被拒绝。
+* **`on_unpublish`和`on_stop`**：允许的客户端结束后，proxy server请求每个URL，失败只打日志。WebRTC会话在通过任一proxy server的DELETE时，或`PROXY_RTC_SESSION_TTL`内任一proxy server都没有收到包时结束；SRT连接在shutdown时，或30秒没有包时结束；HLS观众在`PROXY_HLS_SESSION_TTL`内没有请求时结束。
+* **HLS**：`on_play`在观众会话的第一个播放列表请求时调用，参考[HLS](#hls)。
+* **请求和响应**：和SRS一样，请求包括`action`、`client_id`、`type`（例如`fmle-publish`、`rtmp-play`、`flv-play`、`hls-play`、`rtc-publish`或`srt-play`）、`ip`、`vhost`、`app`、`stream`、`tcUrl`、`param`和`stream_url`。HTTP 200并返回`0`，或返回`"code": 0`的JSON对象，表示允许；其他响应，或5秒内没有响应，表示拒绝。
+
+proxy server的回调和源服务器的`http_hooks`相互独立：可以只配置其中一个，也可以都配置，对客户端检查两次。
+
+## HLS
+
+proxy server为每个HLS观众创建单独的会话，和SRS的`hls_ctx on`一样：
+
+* **开始**：没有会话的播放列表请求会创建会话：proxy server调用`on_play`，然后把播放器重定向到带会话`spbhid`的同一个播放列表，例如`livestream.m3u8?spbhid=xxx`。播放器会跟随重定向。
+* **切片**：proxy server在播放列表的每个切片URL上加上`spbhid`，这样观众的切片请求能找到它的会话。`spbhid`未知的切片请求返回`404 Not Found`。
+* **多个proxy server**：使用Redis负载均衡器时，每个proxy server都能服务每个会话，所以proxy server前面的负载均衡器可以把观众的每个请求发给任意一个proxy server。
+* **结束**：会话在`PROXY_HLS_SESSION_TTL`内任一proxy server都没有收到请求时结束，由创建会话的proxy server调用`on_stop`。
+* **只有一种模式**：不管有没有配置回调，proxy server都这样服务HLS。它没有SRS的`hls_ctx off`和`hls_ts_ctx off`那样使用普通URL的模式，所以每个切片URL对每个观众都不同，proxy server前面的HLS缓存（例如NGINX）总是不命中。
+* **没有缓存**：proxy server不缓存播放列表和切片，每个请求都转发到源服务器。
 
 ## Authentication
 
@@ -342,25 +384,33 @@ Browsers --+---HTTP-API--> K8s(Service) --Proxy--> SRS(pod A)
 > Note: 如果您想使用多个proxy server，您可以简单地部署更多并将它们连接到同一个 Redis 服务器。这些proxy server将协同工作以支持大量流。
 > 这种架构是可扩展的。
 
-使用此架构，您可以支持大量流，然后使用边缘服务器来支持多个观众。
+使用此架构，您可以支持大量流。若每路流也有大量观众，请用`PROXY_EDGE=on`开启这些proxy server的边缘模式：每个proxy server从源站只拉一次流，再分发给它所有的RTMP和HTTP-FLV观众。参考[Edge](./edge.md)。
 
 ```text
-+------------------+                                               +--------------------+
-+ SRS Edge Server  +--+                                    +-------+ SRS Origin Server  +
-+------------------+  +                                    +       +--------------------+
-                      +                                    +
-+------------------+  +     +-----------------------+      +       +--------------------+
-+ SRS Edge Server  +--+-----+ SRS Proxy(Deployment) +------+-------+ SRS Origin Server  +
-+------------------+  +     +-----------------------+      +       +--------------------+
-                      +                                    +
-+------------------+  +                                    +       +--------------------+
-+ SRS Edge Server  +--+                                    +-------+ SRS Origin Server  +
-+------------------+                                               +--------------------+
++------------------------+                          +--------------------+
++ SRS Proxy(PROXY_EDGE)  +--+               +-------+ SRS Origin Server  +
++------------------------+  +               +       +--------------------+
+                            +               +
++------------------------+  +               +       +--------------------+
++ SRS Proxy(PROXY_EDGE)  +--+---(Redis)-----+-------+ SRS Origin Server  +
++------------------------+  +               +       +--------------------+
+                            +               +
++------------------------+  +               +       +--------------------+
++ SRS Proxy(PROXY_EDGE)  +--+               +-------+ SRS Origin Server  +
++------------------------+                          +--------------------+
 ```
 
-> Note: 使用此架构，您可以构建一个非常大的媒体系统，支持大量流和观众。维护这个系统非常复杂，所以只有在必要时才使用它。
+> Note: 使用此架构，您可以构建一个非常大的媒体系统，支持大量流和观众。这些proxy server共用Redis负载均衡器，所以对同一路流会选中同一个源站。
 
-实际上，proxy server也可以与 SRS 边缘服务器一起工作，但这不是典型的架构。
+proxy按流的vhost、app和流名称选择源站，vhost的取法和SRS一样：
+
+* **RTMP** — tcUrl或流名称的查询参数中的`vhost`或`domain`，没有时用tcUrl的主机名。
+* **HTTP** — 比如HTTP-FLV、HLS、WHIP和WHEP：查询参数中的`vhost`或`domain`，没有时用Host头，去掉端口。
+* **默认vhost** — IP地址，或者不带点的主机名比如`localhost`，是`__defaultVhost__`。
+
+所以推流和播放必须使用同一个vhost。播放`http://example.com/live/livestream.flv`的是vhost为`example.com`的流，
+而推流到`rtmp://192.168.1.10/live/livestream`的是`__defaultVhost__`的流：proxy可能为它们选中不同的源站，
+播放器就拿不到流。
 
 ## Protocols
 
@@ -379,6 +429,7 @@ Browsers --+---HTTP-API--> K8s(Service) --Proxy--> SRS(pod A)
 
 - [x] 单节点proxy server，使用内存存储状态。
 - [x] Redis：连接到 Redis 服务器以同步状态。
+- [x] Edge：每路RTMP或HTTP-FLV流只回源拉一次，分发给它所有的观众，参考[Edge](./edge.md)。
 - [ ] MESH：连接到其他proxy server以同步状态。
 - [ ] HTTP-API：提供一个 HTTP API，收集所有源服务器的指标。
 - [ ] Exporter：提供一个 Prometheus exporter，导出proxy server的指标。
@@ -402,6 +453,7 @@ curl -X POST http://127.0.0.1:12025/api/v1/srs/register \
           "pid": "42583",
           "rtmp": ["19352"],
           "http": ["8082"],
+          "https": ["8092"],
           "api": ["19853"],
           "srt": ["10082"],
           "rtc": ["udp://0.0.0.0:8001"]
@@ -415,6 +467,7 @@ curl -X POST http://127.0.0.1:12025/api/v1/srs/register \
 * `pid`: 必填，后端服务器的进程 ID。用于识别进程是否重启。
 * `rtmp`: 必填，后端服务器的 RTMP 监听端点。proxy server将通过此端口连接后端服务器以使用 RTMP 协议。
 * `http`: 可选，后端服务器的 HTTP 监听端点。proxy server将通过此端口连接后端服务器以使用 HTTP-FLV 或 HTTP-TS 协议。
+* `https`: 可选，后端服务器的 HTTPS 监听端点，SRS 开启 HTTPS 服务器时会上报。边缘在`PROXY_EDGE_PROTOCOL=flvs`时通过此端口拉取 HTTPS-FLV。
 * `api`: 可选，后端服务器的 HTTP API 监听端点。proxy server将通过此端口连接后端服务器以使用 HTTP-API，例如 WHIP 和 WHEP。
 * `srt`: 可选，后端服务器的 SRT 监听端点。proxy server将通过此端口连接后端服务器以使用 SRT 协议。
 * `rtc`: 可选，后端服务器的 WebRTC 监听端点。proxy server将通过此端口连接后端服务器以使用 WebRTC 协议。
