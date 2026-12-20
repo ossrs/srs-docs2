@@ -29,7 +29,7 @@ If you want to ingest stream from a device or publish to a platform, RTMP is the
 SRS supports RTMP by default, please run by [docker](./getting-started.md) or [build from source](./getting-started-build.md):
 
 ```bash
-docker run --rm -it -p 1935:1935 ossrs/srs:5 \
+docker run --rm -it -p 1935:1935 ossrs/srs:7 \
   ./objs/srs -c conf/rtmp.conf
 ```
 

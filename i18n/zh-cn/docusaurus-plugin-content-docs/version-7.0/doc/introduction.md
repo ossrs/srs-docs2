@@ -7,7 +7,7 @@ hide_table_of_contents: false
 
 # Introduction
 
-> 注意：SRS6属于开发版，不稳定。
+> 注意：SRS 7是最新的稳定版本，SRS 8属于开发版，不稳定。
 
 SRS是一个开源的（[MIT协议](../../../license)）简单高效的实时视频服务器，支持RTMP、WebRTC、HLS、HTTP-FLV、SRT、MPEG-DASH和GB28181等协议。
 SRS媒体服务器和[FFmpeg](https://ffmpeg.org)、[OBS](https://obsproject.com)、[VLC](https://www.videolan.org)、
@@ -87,15 +87,15 @@ SRS大概是两年发布一个大版本，一年时间开发，一年时间提�
 
 SRS的分支规则，是按版本的分支，比如：
 
-* [develop](https://github.com/ossrs/srs/tree/develop) SRS 6.0，开发分支，不稳定，但是新功能最多。
-* [5.0release](https://github.com/ossrs/srs/tree/5.0release#releases) SRS 5.0，目前已经稳定，具体要看分支的状态。
-* [4.0release](https://github.com/ossrs/srs/tree/4.0release#releases) SRS 4.0，目前是稳定分支，而且会越来越稳定。
+* [develop](https://github.com/ossrs/srs/tree/develop) SRS 8.0，开发分支，不稳定，但是新功能最多。
+* [7.0release](https://github.com/ossrs/srs/tree/7.0release#releases) SRS 7.0，目前最新的稳定版本。
+* [6.0release](https://github.com/ossrs/srs/tree/6.0release#releases) SRS 6.0，上一个版本，也是稳定版本。
 
-具体分支是否稳定，要看Releases的标记，比如 [SRS 4.0](https://github.com/ossrs/srs/tree/4.0release#releases) ：
+具体分支是否稳定，要看Releases的标记，比如 [SRS 7.0](https://github.com/ossrs/srs/tree/7.0release#releases) ：
 
-* 2022-06-11, Release v4.0-r0，这个是稳定的发布版本。
-* 2021-12-01, Release v4.0-b0，这个是相对比较稳定的beta版本，也就是公测版本。
-* 2021-11-15, Release v4.0.198，这个版本就是不稳定的开发版。
+* 2026-12-20, Release v7.0-r0，这个是稳定的发布版本。
+* 2026-11-22, Release v7.0-b0，这个是相对比较稳定的beta版本，也就是公测版本。
+* 2026-08-12, Release v7.0-d0，这个版本就是不稳定的开发版。
 
 > Note: 除了beta版本，还有alpha版本，比如`v5.0-a0`，是比beta更不稳定的内测版本。
 

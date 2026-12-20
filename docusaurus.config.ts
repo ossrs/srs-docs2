@@ -44,11 +44,11 @@ const config: Config = {
           sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/ossrs/srs-docs2/edit/main/',
           remarkPlugins: [mdxMermaid],
-          lastVersion: '6.0',
+          lastVersion: '7.0',
           versions: {
             current: {label: '8.0 (Unstable) 🚧🚀', path: 'v8'},
-            '7.0': {label: '7.0 (Stable) ✅', path: 'v7', banner: 'none'},
-            '6.0': {label: '6.0 (Stable) ✅', path: 'v6'},
+            '7.0': {label: '7.0 (Stable) ✅', path: 'v7'},
+            '6.0': {label: '6.0 (Stable) ✅', path: 'v6', banner: 'none'},
             '5.0': {label: '5.0 (Archived) 📦', path: 'v5'},
             '4.0': {label: '4.0 (Archived) 📦', path: 'v4'},
           },
@@ -113,8 +113,8 @@ const config: Config = {
         {
           title: 'Learn',
           items: [
-            {label: 'Tutorial', to: '/docs/v6/tutorial/srs-server'},
-            {label: 'Docs', to: '/docs/v6/doc/getting-started'},
+            {label: 'Tutorial', to: '/docs/v7/tutorial/srs-server'},
+            {label: 'Docs', to: '/docs/v7/doc/getting-started'},
             {label: 'Blog', to: '/blog'},
           ],
         },

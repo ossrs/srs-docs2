@@ -26,7 +26,7 @@ HTTP-FLV的兼容性很好，除了iOS原生浏览器不支持，其他平台和
 SRS支持HTTP-FLV分发，可以用[docker](./getting-started.md)或者[从源码编译](./getting-started-build.md):
 
 ```bash
-docker run --rm -it -p 1935:1935 -p 8080:8080 registry.cn-hangzhou.aliyuncs.com/ossrs/srs:5 \
+docker run --rm -it -p 1935:1935 -p 8080:8080 ossrs/srs:7 \
   ./objs/srs -c conf/http.flv.live.conf
 ```
 

@@ -26,7 +26,7 @@ SRS和OBS已经支持了基于Enhanced RTMP的[HEVC](https://github.com/veovera/
 SRS内置RTMP的支持，可以用[docker](./getting-started.md)或者[从源码编译](./getting-started-build.md):
 
 ```bash
-docker run --rm -it -p 1935:1935 registry.cn-hangzhou.aliyuncs.com/ossrs/srs:5 \
+docker run --rm -it -p 1935:1935 ossrs/srs:7 \
   ./objs/srs -c conf/rtmp.conf
 ```
 

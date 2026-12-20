@@ -29,7 +29,7 @@ SRS内置SRT的支持，可以用[docker](./getting-started.md)或者[从源码�
 
 ```bash
 docker run --rm -it -p 1935:1935 -p 8080:8080 -p 10080:10080/udp \
-  registry.cn-hangzhou.aliyuncs.com/ossrs/srs:5 \
+  ossrs/srs:7 \
     ./objs/srs -c conf/srt.conf
 ```
 

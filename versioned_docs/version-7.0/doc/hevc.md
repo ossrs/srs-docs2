@@ -59,7 +59,7 @@ For WebRTC:
 Please make sure your SRS is `6.0.4+`, build with h265:
 
 ```bash
-docker run --rm -it -p 1935:1935 -p 8080:8080 ossrs/srs:6 \
+docker run --rm -it -p 1935:1935 -p 8080:8080 ossrs/srs:7 \
   ./objs/srs -c conf/hevc.flv.conf
 ```
 
@@ -151,7 +151,7 @@ The status of protocols and HEVC:
 
 ## FFmpeg Tools
 
-The FFmpeg in `ossrs/srs:encoder` or `ossrs/srs:6` is built with libx265 and patched with HEVC over RTMP support. So you're able to directly use:
+The FFmpeg in `ossrs/srs:encoder` or `ossrs/srs:7` is built with libx265 and patched with HEVC over RTMP support. So you're able to directly use:
 
 ```bash
 docker run --rm -it --net host ossrs/srs:encoder \

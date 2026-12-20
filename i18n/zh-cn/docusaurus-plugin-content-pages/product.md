@@ -3,7 +3,7 @@
 关于SRS的来源，定位，愿景和计划。
 
 * [Release 8.0](#release80), 2026~Now, Code: Free
-* [Release7.0](#release70), 2025~至今，开发代号：Kai。
+* [Release7.0](#release70), 2025~2026，开发代号：Kai。
 * [Release6.0](#release60), 2023~2025，开发代号：Hang。
 * [Release5.0](#release50), 2022~2023，开发代号：Bee（蜜蜂）。
 * [Release4.0](#release40), 2020~2021，开发代号：Leo（付亮）。
@@ -16,6 +16,9 @@
 ## History
 
 简单介绍下SRS的历史吧，我们倒着说。
+
+2026年12月，[SRS 7.0](#release70)正式发布，成为最新的稳定版本，距离开始开发已有两年多。新增功能包括RTSP播放、RTMPS、HLS fMP4、全协议支持IPv6和Proxy集群，
+服务器也改为更简单的单线程架构。发布前的几个月，重点是提升质量：AI审计了C++代码的内存问题，补充了更多单元测试，并修复了由此发现的崩溃和协议错误。
 
 2025年6月至12月，AI成为SRS开发的主要贡献者。AI被广泛用于清理问题、审查PR，并将单元测试覆盖率从40%提升到88%。AI还帮助实现了新功能和增强特性。
 虽然AI现在是主要贡献者，但人类维护者仍然审查AI生成的每一行代码，并做出所有最终决策，确保代码质量和项目方向始终在人类监督之下。
@@ -103,11 +106,39 @@ SRS是全球TOP1的开源视频服务器，支持直播和WebRTC，可应用于�
 
 > 代号故事：Free 代表 AI 时代开源开发的新纪元。既是 freedom（自由），也是 free（免费）——AI 智能体不仅仅是免费的劳动力，它就像我自己的一个副本，甚至是几十个副本，都深入理解这个项目，知道如何交付高质量的代码，如何服务社区。AI 承担了所有繁琐的工作——枯燥的任务、文档、编码——而且往往做得比我自己更好，能力是我的十倍。我们为社区构建了一个 AI 机器人来回答问题、帮助用户学习这个项目；我们还用 AI 几乎完全重写了 SRS Proxy 服务器——它的结构、它的工作流——让 AI 智能体可以全面地管理和维护它。有了 AI，我拥有了力量，也拥有了选择：不再等待其他开发者来贡献，我可以自由地管理这个项目，从独自维护的劳作中解放出来。这是一个奇妙而美好的新时代，一个属于开源项目和开源社区的新时代。
 
+**Proxy与边缘**
+
+- [x] Proxy边缘 - 边缘现在是Go Proxy的一种模式，C++边缘（`cluster.mode remote`）已移除。[#4820](https://github.com/ossrs/srs/pull/4820)
+- [x] Proxy HTTP回调 - 在Proxy上校验推流和播放，不用等到源站。[#4814](https://github.com/ossrs/srs/pull/4814)
+- [x] Bearer认证 - SRS的HTTP API和Proxy的API支持Bearer令牌。[#4726](https://github.com/ossrs/srs/pull/4726)
+
+**WebRTC增强**
+
+- [x] RTX重传 - 支持RFC 4588 RTX恢复丢失的包，通过`nack_prefer_rtx`开启。[#4746](https://github.com/ossrs/srs/pull/4746)
+- [x] 多个Candidate - 支持配置多个服务器地址，比如内网和公网IP，或者IPv4和IPv6。[#4825](https://github.com/ossrs/srs/pull/4825)
+
+**直播**
+
+- [x] Forward状态API - 查询每个转发的状态，重连后从关键帧重新开始。[#4767](https://github.com/ossrs/srs/pull/4767)
+- [x] 保持HTTP播放连接 - 推流停止时，HTTP-FLV和HTTP-TS播放不断开，重新推流后继续播放。[#4821](https://github.com/ossrs/srs/pull/4821)
+
+**平台**
+
+- [x] Windows - 使用MSVC构建原生Windows x64版本，提供发布zip包，支持后台运行，和Linux使用相同的黑盒测试。[#4787](https://github.com/ossrs/srs/pull/4787), [#4793](https://github.com/ossrs/srs/pull/4793)
+
+**AI与质量**
+
+- [x] AI智能体技能 - Claude Code、Codex、Kiro和OpenClaw共用一套技能，用于开发、测试和支持SRS。[#4714](https://github.com/ossrs/srs/pull/4714), [#4764](https://github.com/ossrs/srs/pull/4764)
+- [x] 黑盒测试 - 新增约1450个用例的测试套件，发现了120多个Bug，已全部修复。[#4772](https://github.com/ossrs/srs/pull/4772)
+- [x] 单元测试覆盖率 - C++覆盖率从90.75%提升到95.6%，并修复了由此发现的Bug。[#4791](https://github.com/ossrs/srs/pull/4791)
+- [x] 真实场景测试 - 使用OBS、Chrome，以及弱网下的SRT进行自动化测试。[#4780](https://github.com/ossrs/srs/pull/4780), [#4792](https://github.com/ossrs/srs/pull/4792), [#4809](https://github.com/ossrs/srs/pull/4809)
+- [x] 性能工具 - 对SRS和Proxy的每种协议进行压测和性能分析。[#4785](https://github.com/ossrs/srs/pull/4785)
+
 SRS 8.0 于 2026 年开始开发。
 
 ## Release7.0
 
-开发代号：Kai。由TOC [陈海博](https://github.com/duiniuluantanqin)命名。2024年8月开始开发，计划于2026年底正式发布。
+开发代号：Kai。由TOC [陈海博](https://github.com/duiniuluantanqin)命名。2024年8月开始开发，已于2026年12月20日正式发布，现在是最新的稳定版本。
 
 > 代号故事：我是陈海博，是SRS的核心维护者及TOC成员。代号Kai，灵感来源于我儿子陈恺骐（Chen Kaiqi）名字中的“恺”字。作为父亲，我希望能以身作则，给儿子树立个好榜样，做一点有趣的事情，创造一些有意义的成就。在此，也感谢一路同行的小伙伴们，大家的互助和分享让社区更加温暖和有活力。并期望通过这次升级，为广大用户带来更强大的功能与更流畅的体验，为SRS的未来发展奠定坚实的基础。
 
@@ -159,11 +190,11 @@ SRS 8.0 于 2026 年开始开发。
 - [x] RTMP配置段 - 将RTMP配置移至rtmp{}段。[#4454](https://github.com/ossrs/srs/pull/4454)
 - [x] 移除云功能 - 移除云CLS和APM。[#4456](https://github.com/ossrs/srs/pull/4456)
 
-SRS 7.0于2024.08开始开发。
+SRS 7.0于2024.08开始开发，在2026.12发布，请参考[7.0-r0](https://github.com/ossrs/srs/releases/tag/v7.0-r0)。
 
 ## Release6.0
 
-开发代号：Hang。由TOC [John](https://github.com/xiaozhihong)命名。已于2024年12月3日正式发布，现在是替代SRS 5.0的稳定版本。
+开发代号：Hang。由TOC [John](https://github.com/xiaozhihong)命名。已于2025年12月3日正式发布，替代了SRS 5.0。目前仍是稳定版本，但最新的稳定版本是SRS 7.0。
 
 > Note: 开发代号`Hang`，由TOC [John](https://github.com/xiaozhihong)命名，具体含义由大家品，仔细品。
 
@@ -202,7 +233,7 @@ SRS 7.0于2024.08开始开发。
 - [x] 智能指针（SrsUniquePtr和SrsSharedPtr）- 改进内存管理，修复多个内存泄漏问题。[#4089](https://github.com/ossrs/srs/pull/4089),[#4109](https://github.com/ossrs/srs/pull/4109)
 - [x] GB28181协议 - 支持外部SIP服务器。[#4101](https://github.com/ossrs/srs/pull/4101),[srs-sip](https://github.com/ossrs/srs-sip)
 
-SRS 6.0是在2024.12发布的，请参考[6.0-r0](https://github.com/ossrs/srs/releases/tag/v6.0-r0)。
+SRS 6.0是在2025.12发布的，请参考[6.0-r0](https://github.com/ossrs/srs/releases/tag/v6.0-r0)。
 
 ## Release5.0
 

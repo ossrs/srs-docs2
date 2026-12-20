@@ -167,7 +167,7 @@
   > 1. 如果一步步操作还是发现延迟高，怎么排查呢？可以参考 [#2742](https://github.com/ossrs/srs/issues/2742)
 * `HLS Latency`: 关于HLS协议的延迟。
   > 1. HLS的延迟太大，切换内容后观看到需要挺久，如何降低HLS延迟，参考[链接](https://video.stackexchange.com/a/36923/42693)
-  > 1. 如何配置HLS降低延迟，参考[HLS Latency](./docs/v6/doc/hls#hls-low-latency)
+  > 1. 如何配置HLS降低延迟，参考[HLS Latency](./docs/v7/doc/hls#hls-low-latency)
 * `Benchmark`: 关于延迟的测量和测试。
   > 1. 如何测量和优化直播的延迟，各个环节和协议的延迟，如何改善和度量延迟，参考[链接](https://stackoverflow.com/a/70402476/17679565)
 

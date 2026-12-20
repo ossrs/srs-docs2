@@ -28,7 +28,7 @@ Please refer to [#1147](https://github.com/ossrs/srs/issues/1147) for the detail
 SRS has built-in support for SRT and can be used with [docker](./getting-started.md) or [compiled from source](./getting-started-build.md):
 
 ```bash
-docker run --rm -it -p 1935:1935 -p 8080:8080 -p 10080:10080/udp ossrs/srs:5 \
+docker run --rm -it -p 1935:1935 -p 8080:8080 -p 10080:10080/udp ossrs/srs:7 \
   ./objs/srs -c conf/srt.conf
 ```
 

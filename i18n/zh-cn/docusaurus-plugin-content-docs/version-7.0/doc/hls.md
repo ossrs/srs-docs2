@@ -31,7 +31,7 @@ HLS协议是SRS的核心协议，将会持续维护和更新，不断完善对HL
 SRS内置HLS的支持，可以用[docker](./getting-started.md)或者[从源码编译](./getting-started-build.md):
 
 ```bash
-docker run --rm -it -p 1935:1935 -p 8080:8080 registry.cn-hangzhou.aliyuncs.com/ossrs/srs:5 \
+docker run --rm -it -p 1935:1935 -p 8080:8080 ossrs/srs:7 \
   ./objs/srs -c conf/hls.conf
 ```
 

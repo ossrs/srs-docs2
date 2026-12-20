@@ -55,7 +55,7 @@ FFmpeg --RTMP(h.265)---> SRS ----RTMP/FLV/TS/HLS/WebRTC(h.265)--> Chrome/Safari
 请确保您的SRS版本为`6.0.4+`，并使用h265构建：
 
 ```bash
-docker run --rm -it -p 1935:1935 -p 8080:8080 registry.cn-hangzhou.aliyuncs.com/ossrs/srs:6 \
+docker run --rm -it -p 1935:1935 -p 8080:8080 ossrs/srs:7 \
   ./objs/srs -c conf/hevc.flv.conf
 ```
 
@@ -149,7 +149,7 @@ The status of protocols and HEVC:
 
 ## FFmpeg Tools
 
-镜像 `ossrs/srs:encoder` 或 `ossrs/srs:6` 中的 FFmpeg 是使用 libx265 构建的，并且支持 RTMP 上的 HEVC。因此，您可以直接使用：
+镜像 `ossrs/srs:encoder` 或 `ossrs/srs:7` 中的 FFmpeg 是使用 libx265 构建的，并且支持 RTMP 上的 HEVC。因此，您可以直接使用：
 
 ```bash
 docker run --rm -it --net host \

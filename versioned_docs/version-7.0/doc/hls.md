@@ -34,7 +34,7 @@ capabilities.
 SRS has built-in HLS support, which you can use with [docker](./getting-started.md) or [compile from source](./getting-started-build.md):
 
 ```bash
-docker run --rm -it -p 1935:1935 -p 8080:8080 ossrs/srs:5 \
+docker run --rm -it -p 1935:1935 -p 8080:8080 ossrs/srs:7 \
   ./objs/srs -c conf/hls.conf
 ```
 

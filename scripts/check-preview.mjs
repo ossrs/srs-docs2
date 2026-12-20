@@ -115,8 +115,17 @@ for (const locale of ['en-us', 'zh-cn']) {
 
 await expectPage('/lts/en-us/blog', ['GSoC-2025', 'Recent posts']);
 await expectPage('/lts/zh-cn/blog', ['SRS for GSoC 2025', 'Recent posts']);
-await expectPage('/lts/en-us/security-advisories', ['SRS Security', 'CVE-2024-29882']);
-await expectPage('/lts/zh-cn/security-advisories', ['SRS Security', 'CVE-2024-29882']);
+// Unversioned docs links, in the navbar and footer, go to the default version, 7.0.
+await expectPage('/lts/en-us/security-advisories', [
+  'SRS Security',
+  'CVE-2024-29882',
+  '/lts/en-us/docs/v7/tutorial/srs-server',
+]);
+await expectPage('/lts/zh-cn/security-advisories', [
+  'SRS Security',
+  'CVE-2024-29882',
+  '/lts/zh-cn/docs/v7/tutorial/srs-server',
+]);
 
 function inventoryPaths(name) {
   return inventoryUrls(name)
